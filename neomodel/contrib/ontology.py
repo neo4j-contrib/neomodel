@@ -111,7 +111,8 @@ def discover_node_classes() -> list[type]:
     result: list[type] = []
 
     def walk(cls: type) -> None:
-        for sub in cls.__subclasses__():
+        subclasses: list[type] = cls.__subclasses__()
+        for sub in subclasses:
             if sub in seen:
                 continue
             seen.add(sub)
