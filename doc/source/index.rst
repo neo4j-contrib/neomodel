@@ -89,6 +89,7 @@ Contents
    hooks
    batch
    pydantic
+   ontology
    configuration
    extending
    module_documentation
