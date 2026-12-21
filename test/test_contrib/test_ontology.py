@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from neomodel import EmailProperty, StructuredNode
+from neomodel import EmailProperty, RelationshipTo, StructuredNode
 from neomodel.contrib.ontology import (
     SCHEMA_URL,
     build_ontology,
@@ -408,9 +408,22 @@ def test_conforms_to_spec(models, schema_validator, include_custom):
     _assert_conforms(schema_validator, yaml.safe_load(to_yaml(doc)))
 
 
-def test_all_loaded_classes_conform_to_spec(models, schema_validator):
+def test_all_loaded_classes_conform_to_spec(models, schema_validator, monkeypatch):
     # Every node class defined across the test suite modules imported so far.
     import test.diagram_classes  # noqa: F401
+
+    # Classes defined inside other test functions stay discoverable until they
+    # are garbage collected, and their string relationship targets cannot be
+    # resolved. Leave them out so the result does not depend on GC timing.
+    class OntoLocalNode(StructuredNode):
+        rel = RelationshipTo("OntoLocalNode", "ONTO_LOCAL_REL")
+
+    discovered = discover_node_classes()
+    assert OntoLocalNode in discovered
+    importable = [cls for cls in discovered if "<locals>" not in cls.__qualname__]
+    monkeypatch.setattr(
+        "neomodel.contrib.ontology.discover_node_classes", lambda: importable
+    )
 
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", UserWarning)
