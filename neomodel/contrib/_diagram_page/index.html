@@ -1,0 +1,688 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title><!--TITLE--></title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: light-dark(#f4f6f5, #111615);
+        --surface: light-dark(#fff, #19201f);
+        --surface-2: light-dark(#eaefed, #212a28);
+        --ink: light-dark(#17201e, #e3ebe8);
+        --ink-2: light-dark(#3b4845, #b9c6c2);
+        --muted: light-dark(#5a6864, #93a39e);
+        --line: light-dark(#d6dddb, #2d3836);
+        --line-strong: light-dark(#9aa8a4, #53635f);
+        --accent: light-dark(#0d6b70, #4db6bb);
+        --accent-soft: light-dark(#dcefef, #163739);
+        --accent-ink: light-dark(#0a5257, #8fd8dc);
+        --on-accent: light-dark(#fff, #0b1414);
+        --rel: light-dark(#2c3936, #c3d0cc);
+        --abs: light-dark(#7a5aa8, #b79be0);
+        --abs-soft: light-dark(#f1ebf8, #2a2238);
+        --hub: light-dark(#9a4a12, #eba066);
+        --g0: light-dark(#d9ecea, #17302f);
+        --g1: light-dark(#dbe6f6, #1a283b);
+        --g2: light-dark(#f5e8cd, #332a17);
+        --g3: light-dark(#e6e4e9, #28272d);
+        --g4: light-dark(#f3dfe4, #33202a);
+        --g5: light-dark(#e3e9d3, #262d1a);
+        --g6: light-dark(#e6def3, #272038);
+        --g7: light-dark(#f3e0d2, #35261b);
+        --inh: light-dark(#dce8f7, #1b2b40);
+        --inh-line: light-dark(#6c93c4, #5b86bd);
+        --d:
+          "Avenir Next", "Segoe UI Variable Display", "Segoe UI", Cantarell, Ubuntu,
+          "Helvetica Neue", Arial, sans-serif;
+        --b: -apple-system, "Segoe UI", Roboto, Ubuntu, "Helvetica Neue", Arial, sans-serif;
+        --m:
+          ui-monospace, "SF Mono", Menlo, "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+      }
+      :root[data-theme="light"] {
+        color-scheme: light;
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font: 14px/1.45 var(--b);
+        display: grid;
+        grid-template: auto auto minmax(0, 1fr) / 250px minmax(0, 1fr) 330px;
+        overflow: hidden;
+      }
+      header,
+      nav {
+        grid-column: 1/-1;
+        background: var(--surface);
+        border-bottom: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        gap: 8px 14px;
+        padding: 8px 16px;
+        flex-wrap: wrap;
+      }
+      h1 {
+        font: 700 17px/1.2 var(--d);
+        margin: 0;
+      }
+      header small {
+        color: var(--muted);
+        font-size: 13px;
+        flex: 1 1 200px;
+      }
+      button,
+      input {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        background: var(--surface);
+        border: 1px solid var(--line-strong);
+        border-radius: 6px;
+        padding: 6px 11px;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      button:hover {
+        background: var(--surface-2);
+      }
+      button[aria-pressed="true"],
+      button[aria-current="true"] {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--on-accent);
+      }
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      .seg {
+        display: flex;
+      }
+      .seg button {
+        border-radius: 0;
+        margin-left: -1px;
+      }
+      .seg button:first-child {
+        border-radius: 6px 0 0 6px;
+        margin: 0;
+      }
+      .seg button:last-child {
+        border-radius: 0 6px 6px 0;
+      }
+      nav {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        gap: 6px;
+        padding-block: 7px;
+      }
+      nav button {
+        flex: none;
+      }
+      nav .sub {
+        border-color: transparent;
+        background: none;
+        color: var(--ink-2);
+      }
+      nav .sub[aria-current="true"] {
+        background: var(--accent-soft);
+        color: var(--accent-ink);
+        border-color: var(--accent);
+      }
+      nav i {
+        width: 1px;
+        height: 22px;
+        background: var(--line);
+        flex: none;
+        margin: 0 4px;
+      }
+      @media (min-width: 1001px) {
+        nav {
+          flex-wrap: wrap;
+        }
+        nav i {
+          width: 100%;
+          height: 0;
+          margin: 0;
+        }
+      }
+      aside {
+        background: var(--surface);
+        overflow: auto;
+        padding: 12px 14px;
+      }
+      #tree {
+        border-right: 1px solid var(--line);
+      }
+      #info {
+        border-left: 1px solid var(--line);
+      }
+      #q {
+        width: 100%;
+        padding: 8px 10px;
+        border: 1px solid var(--line-strong);
+        border-radius: 6px;
+        background: var(--bg);
+        font-size: 16px;
+      }
+      #list button {
+        display: block;
+        width: 100%;
+        text-align: left;
+        border: 0;
+        background: none;
+        padding: 3px 6px;
+        border-radius: 4px;
+        font-size: 13px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      #list button:hover,
+      #list button.on {
+        background: var(--accent-soft);
+        color: var(--accent-ink);
+      }
+      #list h3 {
+        font: 600 12.5px var(--b);
+        color: var(--muted);
+        margin: 12px 0 3px;
+      }
+      #stage {
+        position: relative;
+        overflow: hidden;
+        background: var(--bg);
+      }
+      #svg {
+        width: 100%;
+        height: 100%;
+        display: block;
+        touch-action: none;
+        cursor: grab;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      #svg.drag {
+        cursor: grabbing;
+      }
+      .float {
+        position: absolute;
+        left: 12px;
+        bottom: 12px;
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        align-items: center;
+        max-width: calc(100% - 24px);
+      }
+      #stat {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 6px 10px;
+        font-size: 13px;
+        color: var(--ink-2);
+      }
+      #selbar {
+        position: absolute;
+        top: 12px;
+        left: 12px;
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      #msg {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        color: var(--muted);
+        pointer-events: none;
+        padding: 20px;
+        text-align: center;
+      }
+      #info h2 {
+        font: 700 20px/1.2 var(--d);
+        margin: 0 0 2px;
+        overflow-wrap: anywhere;
+      }
+      #info h3 {
+        font: 600 13px var(--b);
+        color: var(--muted);
+        margin: 18px 0 6px;
+      }
+      #info p {
+        margin: 6px 0;
+        color: var(--ink-2);
+      }
+      #info ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      #info li {
+        padding: 5px 0;
+        border-top: 1px solid var(--line);
+        font-size: 13px;
+        overflow-wrap: anywhere;
+      }
+      #info code,
+      #info pre {
+        font: 12px/1.5 var(--m);
+      }
+      #info pre {
+        background: var(--surface-2);
+        padding: 9px 10px;
+        border-radius: 6px;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        margin: 0;
+      }
+      #info .r {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 2px 8px;
+      }
+      #info .r button {
+        border: 0;
+        background: none;
+        padding: 0;
+        color: var(--accent);
+        text-align: left;
+        font-size: 13px;
+        white-space: normal;
+      }
+      #info .r span {
+        font: 600 12px var(--m);
+        color: var(--muted);
+      }
+      #info .r code {
+        grid-column: 1/-1;
+        color: var(--ink-2);
+      }
+      .bt {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        margin: 10px 0;
+      }
+      .v {
+        background: var(--abs);
+        color: var(--surface);
+        border-radius: 3px;
+        font: 700 10px var(--m);
+        padding: 1px 4px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      #info small {
+        color: var(--muted);
+      }
+      #info .r small {
+        grid-column: 1/-1;
+      }
+      #info .key li {
+        border: 0;
+        padding: 3px 0;
+        color: var(--ink-2);
+      }
+      dl {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: 4px 12px;
+        margin: 0;
+        font-size: 13.5px;
+      }
+      dt {
+        font: 700 15px var(--d);
+        text-align: right;
+      }
+      dd {
+        margin: 0;
+        color: var(--ink-2);
+        align-self: center;
+      }
+      /* diagram */
+      #svg text {
+        font-family: var(--m);
+      }
+      #svg .cn,
+      #svg .lg text,
+      #svg .openbox text {
+        font-family: var(--d);
+      }
+      .lg rect {
+        fill: var(--g0);
+      }
+      .lg text {
+        fill: var(--ink);
+        font-size: 19px;
+        font-weight: 700;
+      }
+      .lg {
+        cursor: pointer;
+      }
+      .h0 rect {
+        fill: var(--g0);
+      }
+      .h1 rect {
+        fill: var(--g1);
+      }
+      .h2 rect {
+        fill: var(--g2);
+      }
+      .h3 rect {
+        fill: var(--g3);
+      }
+      .h4 rect {
+        fill: var(--g4);
+      }
+      .h5 rect {
+        fill: var(--g5);
+      }
+      .h6 rect {
+        fill: var(--g6);
+      }
+      .h7 rect {
+        fill: var(--g7);
+      }
+      .area {
+        cursor: pointer;
+      }
+      .area rect {
+        fill: var(--inh);
+        stroke: var(--inh-line);
+        stroke-width: 1.1;
+      }
+      .area text {
+        fill: var(--ink-2);
+        font-size: 13px;
+        font-weight: 700;
+      }
+      #svg .area text {
+        font-family: var(--d);
+      }
+      .area.abs rect {
+        fill: var(--abs-soft);
+        stroke: var(--abs);
+        stroke-dasharray: 6 4;
+      }
+      .area.abs text {
+        fill: var(--abs);
+      }
+      #svg .card.abs {
+        stroke: var(--abs);
+        stroke-dasharray: 6 4;
+      }
+      #svg .p-abs rect {
+        fill: var(--abs-soft);
+        stroke: var(--abs);
+      }
+      .p-abs text {
+        fill: var(--abs);
+      }
+      .flag {
+        fill: var(--accent);
+        font-weight: 700;
+      }
+      .rt line {
+        stroke: var(--rel);
+        opacity: 0.4;
+      }
+      #svg .rt .rp {
+        font-weight: 400;
+        fill: var(--ink);
+      }
+      #svg .rt .rp.t {
+        fill: var(--muted);
+      }
+      .xor path {
+        fill: none;
+        stroke: var(--abs);
+        stroke-width: 1.8;
+        stroke-dasharray: 4 3;
+      }
+      .xor circle {
+        fill: var(--abs);
+      }
+      .xor text {
+        fill: var(--abs);
+        font-size: 11px;
+        font-weight: 700;
+      }
+      .openbox rect {
+        fill: none;
+        stroke: var(--ink-2);
+        stroke-width: 1.3;
+        stroke-dasharray: 2 4;
+      }
+      .openbox text {
+        fill: var(--ink-2);
+        font-size: 14px;
+        font-weight: 700;
+      }
+      .ent,
+      .domain,
+      .stub {
+        cursor: pointer;
+        outline: none;
+      }
+      #svg .card {
+        fill: var(--surface);
+        stroke: var(--ink-2);
+        stroke-width: 1.2;
+      }
+      #svg .stackback {
+        fill: var(--surface-2);
+        stroke: var(--line-strong);
+      }
+      #svg .card.hub {
+        stroke: var(--hub);
+        stroke-width: 2;
+      }
+      .hubt {
+        fill: var(--hub);
+        font-size: 11px;
+        font-weight: 700;
+      }
+      #svg .card.sel,
+      .ent.on .card:not(.stackback),
+      .ent:focus-visible .card,
+      .domain:focus-visible .card {
+        stroke: var(--accent) !important;
+        stroke-width: 3 !important;
+      }
+      .stub rect {
+        stroke: var(--line-strong);
+        stroke-dasharray: 4 3;
+      }
+      .cn {
+        fill: var(--ink);
+        font-size: 14.5px;
+        font-weight: 700;
+      }
+      .pt {
+        fill: var(--muted);
+        font-size: 11px;
+      }
+      .pn {
+        fill: var(--ink);
+        font-size: 11.5px;
+      }
+      .note {
+        fill: var(--muted);
+        font-size: 11px;
+        font-style: italic;
+      }
+      .hr {
+        fill: var(--hub);
+        font-size: 11px;
+        font-weight: 600;
+      }
+      .rule {
+        stroke: var(--line);
+      }
+      .pill text {
+        font-size: 10.5px;
+        font-weight: 600;
+      }
+      #svg .p-own rect {
+        fill: var(--accent-soft);
+        stroke: var(--accent);
+      }
+      .p-own text {
+        fill: var(--accent-ink);
+      }
+      #svg .p-merge rect {
+        fill: var(--surface-2);
+        stroke: var(--ink-2);
+      }
+      .p-merge text {
+        fill: var(--ink-2);
+      }
+      .edge {
+        fill: none;
+        stroke: var(--rel);
+      }
+      .ah {
+        fill: var(--rel);
+      }
+      #svg .rt rect {
+        fill: var(--surface);
+        stroke: var(--rel);
+        stroke-width: 1;
+      }
+      .rt text {
+        fill: var(--rel);
+        font-size: 10.5px;
+        font-weight: 700;
+      }
+      .mult {
+        fill: var(--ink);
+        font-size: 11px;
+        font-weight: 700;
+      }
+      .mult.und {
+        fill: var(--muted);
+        font-weight: 400;
+      }
+      .pin {
+        fill: var(--abs);
+      }
+      .pint {
+        fill: var(--surface);
+        font-size: 9.5px;
+        font-weight: 700;
+      }
+      .focus .edge,
+      .focus .ah,
+      .focus .rt,
+      .focus .ml {
+        opacity: 0.13;
+      }
+      .focus .hot {
+        opacity: 1 !important;
+      }
+      .focus .edge.hot {
+        stroke: var(--accent);
+      }
+      .focus .ah.hot {
+        fill: var(--accent);
+      }
+      /* semantic zoom: when far out, drop card detail and grow group titles */
+      .far .rt,
+      .far .ml,
+      .far .note,
+      .far .pt,
+      .far .hr,
+      .far .pill,
+      .far .pn {
+        display: none;
+      }
+      #svg .cross {
+        opacity: 0.2;
+      }
+      #svg .ah[data-x] {
+        opacity: 0.35;
+      }
+      #svg .ov {
+        opacity: 0.55;
+      }
+      .far .ent .cn {
+        font-size: 19px;
+      }
+      @media (max-width: 1000px) {
+        body {
+          grid-template: auto auto minmax(0, 1fr) auto/minmax(0, 1fr);
+        }
+        #tree {
+          display: none;
+        }
+        #info {
+          border: 0;
+          border-top: 1px solid var(--line);
+          max-height: 34vh;
+        }
+        header small {
+          display: none;
+        }
+        button {
+          min-height: 40px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1><!--TITLE--></h1>
+      <small id="note"></small>
+      <div class="seg" id="lv" role="group" aria-label="Model level">
+        <button id="logical" aria-pressed="true">Logical</button
+        ><button id="physical" aria-pressed="false">Physical</button>
+      </div>
+      <button id="props" aria-pressed="false">Properties</button
+      ><button id="areas" aria-pressed="true">Inheritance areas</button
+      ><button id="hubs" aria-pressed="false">Hub links</button>
+    </header>
+    <nav id="tabs" aria-label="Views"></nav>
+    <aside id="tree">
+      <input
+        id="q"
+        type="search"
+        placeholder="Find an object, class or property"
+        aria-label="Find an object, class or property"
+      />
+      <div id="list"></div>
+    </aside>
+    <main id="stage">
+      <svg id="svg" aria-label="Schema diagram"><g id="vp"></g></svg>
+      <div id="msg">Loading the schema and the layout engine…</div>
+      <div id="selbar"></div>
+      <div class="float">
+        <button id="zo" aria-label="Zoom out">−</button
+        ><button id="zi" aria-label="Zoom in">+</button><button id="fit">Fit</button
+        ><span id="stat" role="status"></span>
+      </div>
+    </main>
+    <aside id="info"></aside>
+    <!--DATA-->
+    <!-- elkjs 0.9.3, Copyright (c) Kiel University and others, EPL-2.0 (https://www.eclipse.org/legal/epl-2.0/).
+     Source code: https://github.com/kieler/elkjs/tree/0.9.3 -->
+    <!--ELK-->
+    <!--LAYOUT-->
+    <!--APP-->
+  </body>
+</html>
