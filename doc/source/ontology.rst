@@ -156,8 +156,11 @@ Cardinality         Count on declaring end
 
 A relationship that a subclass inherits from another exported node class is not
 exported again. Nodes of the subclass also carry the parent's label, so the
-parent's entry covers them. If the target class is not part of the export, the
-target end uses ``label`` instead of ``node``.
+parent's entry covers them. This also applies when the parent itself gets the
+relationship from an abstract class or a plain Python mixin; those are not
+exported, so each topmost exported class that uses them has its own entry. If
+the target class is not part of the export, the target end uses ``label``
+instead of ``node``.
 
 .. note::
 

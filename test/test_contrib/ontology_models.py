@@ -88,4 +88,39 @@ class OntoAsyncThing(AsyncStructuredNode):
     city = AsyncRelationshipTo(OntoCity, "ONTO_LOCATED_IN")
 
 
+class OntoOwnedMixin:
+    """Plain mixin (not a node class) shared by unrelated node classes."""
+
+    owner = RelationshipTo("OntoCity", "ONTO_OWNED_BY")
+
+
+class OntoOwned(StructuredNode, OntoOwnedMixin):
+    pass
+
+
+class OntoOwnedChild(OntoOwned):
+    pass
+
+
+class OntoOtherOwned(StructuredNode, OntoOwnedMixin):
+    pass
+
+
+class OntoAbstractPlace(StructuredNode):
+    __abstract_node__ = True
+    located_at = RelationshipTo("OntoCity", "ONTO_LOCATED_AT")
+
+
+class OntoShop(OntoAbstractPlace):
+    pass
+
+
+class OntoBookShop(OntoShop):
+    pass
+
+
+class OntoMuseum(OntoAbstractPlace):
+    pass
+
+
 CLASSES = [OntoPerson, OntoActor, OntoMovie, OntoCity, OntoAsyncThing]

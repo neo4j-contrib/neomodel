@@ -195,6 +195,40 @@ def test_inherited_relationships_not_duplicated(onto):
     ]
 
 
+def _sources(doc, rel_type):
+    return sorted(
+        r["from"]["node"]
+        for r in doc["relationships"].values()
+        if r["type"] == rel_type
+    )
+
+
+def test_mixin_relationship_not_duplicated_on_subclass(models):
+    # Whatever the order the classes are given in.
+    for classes in (
+        [models.OntoOwned, models.OntoOwnedChild, models.OntoCity],
+        [models.OntoOwnedChild, models.OntoOwned, models.OntoCity],
+    ):
+        assert _sources(build_ontology(classes), "ONTO_OWNED_BY") == ["OntoOwned"]
+
+
+def test_mixin_relationship_kept_when_parent_not_exported(models):
+    doc = build_ontology([models.OntoOwnedChild, models.OntoCity])
+    assert _sources(doc, "ONTO_OWNED_BY") == ["OntoOwnedChild"]
+
+
+def test_mixin_relationship_kept_on_unrelated_classes(models):
+    doc = build_ontology([models.OntoOwned, models.OntoOtherOwned, models.OntoCity])
+    assert _sources(doc, "ONTO_OWNED_BY") == ["OntoOtherOwned", "OntoOwned"]
+
+
+def test_abstract_relationship_exported_on_top_level_children(models):
+    doc = build_ontology(
+        [models.OntoShop, models.OntoBookShop, models.OntoMuseum, models.OntoCity]
+    )
+    assert _sources(doc, "ONTO_LOCATED_AT") == ["OntoMuseum", "OntoShop"]
+
+
 def test_undirected_relationship_is_flagged(models):
     with pytest.warns(UserWarning, match="undirected"):
         doc = build_ontology(models.CLASSES)

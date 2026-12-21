@@ -396,6 +396,18 @@ def _declaring_class(cls: type, attr: str) -> type:
     return cls
 
 
+def _inherited_from_exported(cls: type, attr: str, node_ids: dict[type, str]) -> bool:
+    """
+    Whether ``cls`` gets ``attr`` through another exported node class. The
+    declaring class itself may not be exported (abstract node or plain mixin).
+    """
+    declaring = _declaring_class(cls, attr)
+    return declaring is not cls and any(
+        parent in node_ids and issubclass(parent, declaring)
+        for parent in cls.__mro__[1:]
+    )
+
+
 def _end(target: type | None, node_ids: dict[type, str], label: str) -> dict[str, Any]:
     if target is not None and target in node_ids:
         return {"node": node_ids[target]}
@@ -433,10 +445,9 @@ def _build_relationships(
             aliases=False, properties=False
         )
         for attr, rel_def in rel_defs.items():
-            declaring = _declaring_class(cls, attr)
-            if declaring is not cls and declaring in node_ids:
-                # Inherited from another exported node: its entry already covers
-                # this class, which carries the parent's label too.
+            if _inherited_from_exported(cls, attr, node_ids):
+                # The parent's entry already covers this class, which carries
+                # the parent's label too.
                 continue
 
             rel_def.lookup_node_class()
