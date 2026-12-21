@@ -2,7 +2,6 @@ from test._async_compat import mark_async_test
 
 import pytest
 from neo4j.exceptions import ClientError
-from pytest import raises
 
 from neomodel import adb
 from neomodel.exceptions import FeatureNotSupported
@@ -18,11 +17,31 @@ async def test_impersonate():
 
 
 @mark_async_test
+async def test_impersonate_decorator():
+    if not await adb.edition_is_enterprise():
+        pytest.skip("Skipping test for community edition")
+
+    handler = await adb.impersonate(user="troygreene")
+
+    @handler
+    async def test_decorator():
+        results, _ = await adb.cypher_query("SHOW CURRENT USER")
+        return results[0][0]
+
+    result = await test_decorator()
+    assert result == "troygreene"
+
+    # Impersonation must be cleared once the decorated function returns
+    results, _ = await adb.cypher_query("SHOW CURRENT USER")
+    assert results[0][0] == "neo4j"
+
+
+@mark_async_test
 async def test_impersonate_unauthorized():
     if not await adb.edition_is_enterprise():
         pytest.skip("Skipping test for community edition")
     with await adb.impersonate(user="unknownuser"):
-        with raises(ClientError):
+        with pytest.raises(ClientError):
             _ = await adb.cypher_query("RETURN 'Gabagool'")
 
 
@@ -47,6 +66,5 @@ async def test_impersonate_multiple_transactions():
 async def test_impersonate_community():
     if await adb.edition_is_enterprise():
         pytest.skip("Skipping test for enterprise edition")
-    with raises(FeatureNotSupported):
-        with await adb.impersonate(user="troygreene"):
-            _ = await adb.cypher_query("RETURN 'Gabagoogoo'")
+    with pytest.raises(FeatureNotSupported):
+        await adb.impersonate(user="troygreene")

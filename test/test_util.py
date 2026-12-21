@@ -17,6 +17,7 @@ from neomodel.util import (
     escape_identifier,
     escape_label,
     get_graph_entity_properties,
+    label_to_variable_name,
     version_tag_to_integer,
 )
 
@@ -129,6 +130,16 @@ class TestUtil(unittest.TestCase):
         )
         # escape_label is an alias of escape_identifier.
         self.assertEqual(escape_label("User"), escape_identifier("User"))
+
+    def test_label_to_variable_name(self):
+        """Labels become valid, unquoted Cypher variable names."""
+        # Labels that are already valid identifiers are only lowercased.
+        self.assertEqual(label_to_variable_name("Coffee"), "coffee")
+        self.assertEqual(label_to_variable_name("My_Label2"), "my_label2")
+        self.assertEqual(label_to_variable_name("Café"), "café")
+        self.assertEqual(label_to_variable_name("My Label"), "my_label")
+        self.assertEqual(label_to_variable_name("a`b-c:d"), "a_b_c_d")
+        self.assertEqual(label_to_variable_name("3D Model"), "_3d_model")
 
     def test_escape_cypher_string_literal(self):
         """String literals escape backslashes and single quotes."""

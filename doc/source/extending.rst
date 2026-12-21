@@ -31,6 +31,15 @@ By default, neomodel uses the class name as the label for nodes. This can be ove
 
 Creating a PersonClass instance and saving it to the database will result in a node with the label "Person".
 
+The label can contain spaces and other special characters, which neomodel escapes in the queries it generates::
+
+    class PersonClass(StructuredNode):
+        __label__ = "Person Of Interest"
+        name = StringProperty(unique_index=True)
+
+Variables in generated queries are named after the lowercased label, with special characters replaced by underscores.
+Use that name - here, ``person_of_interest`` - when you refer to the node by variable name, for example in ``intermediate_transform``.
+
 
 Optional Labels
 ---------------

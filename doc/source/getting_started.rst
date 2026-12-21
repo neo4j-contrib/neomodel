@@ -160,6 +160,15 @@ Ommitting the ``--write-to-dir`` option will default to the current directory.
     
     Relationship properties are not supported in the diagram generation.
 
+Export to the Ontology Graph Specification
+==========================================
+You can export your models as a `Neo4j Ontology Graph Specification <https://neo4j.com/docs/ontology-graph-spec/>`_
+document, in JSON or YAML, using the ``neomodel_generate_ontology`` command::
+
+    $ neomodel_generate_ontology models/my_models.py --id my-app -o ontology.yaml
+
+See :ref:`ontology` for the options and how models are mapped.
+
 Create, Update, Delete operations
 =================================
 
