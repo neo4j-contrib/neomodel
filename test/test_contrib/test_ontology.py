@@ -51,7 +51,7 @@ class OntoActedIn(StructuredRel):
     """An actor's part in a movie."""
 
     role = StringProperty(required=True, index=True)
-    billing = IntegerProperty(unique_index=True)
+    billing = IntegerProperty()
 
 
 class OntoBase(StructuredNode):
@@ -231,13 +231,7 @@ def test_relationship_declared_on_both_ends_is_merged(onto):
     assert acted_in["to"] == {"node": "OntoMovie", "min_count": 1}
     assert acted_in["description"] == "An actor's part in a movie."
     assert acted_in["properties"]["role"]["must_exist"] is True
-    assert acted_in["constraints"] == {
-        "constraint_unique_ONTO_ACTED_IN_billing": {
-            "type": "UNIQUE",
-            "properties": ["billing"],
-            "name": "constraint_unique_ONTO_ACTED_IN_billing",
-        }
-    }
+    assert "constraints" not in acted_in
     rel_index = acted_in["extensions"]["indexes"]["index_ONTO_ACTED_IN_role"]
     assert "labels" not in rel_index
     custom = acted_in["extensions"]["custom"]["neomodel"]
@@ -486,6 +480,32 @@ def test_all_loaded_classes_conform_to_spec(schema_validator):
         warnings.simplefilter("ignore", UserWarning)
         doc = build_ontology()
     assert len(doc["nodes"]) >= len(CLASSES)
+    _assert_conforms(schema_validator, doc)
+
+
+def test_relationship_unique_constraint(schema_validator):
+    # Defined here rather than at module level: the sync suite's session fixture
+    # runs install_all_labels() over every loaded StructuredNode subclass, and a
+    # relationship unique_index raises FeatureNotSupported on Neo4j < 5.7. Root
+    # tests run after the sync suite (see conftest), so these stay out of it.
+    class OntoReviewed(StructuredRel):
+        score = IntegerProperty(unique_index=True)
+
+    class OntoFilm(StructuredNode):
+        title = StringProperty()
+
+    class OntoCritic(StructuredNode):
+        # A class reference: a local class can't be looked up by name.
+        reviewed = RelationshipTo(OntoFilm, "ONTO_REVIEWED", model=OntoReviewed)
+
+    doc = build_ontology([OntoCritic, OntoFilm])
+    assert _rel(doc, "ONTO_REVIEWED")["constraints"] == {
+        "constraint_unique_ONTO_REVIEWED_score": {
+            "type": "UNIQUE",
+            "properties": ["score"],
+            "name": "constraint_unique_ONTO_REVIEWED_score",
+        }
+    }
     _assert_conforms(schema_validator, doc)
 
 
