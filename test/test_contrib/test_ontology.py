@@ -14,29 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from neomodel import (
-    AliasProperty,
-    ArrayProperty,
-    AsyncRelationshipTo,
-    AsyncStructuredNode,
-    DateProperty,
-    DateTimeProperty,
-    EmailProperty,
-    FloatProperty,
-    FulltextIndex,
-    IntegerProperty,
-    One,
-    OneOrMore,
-    Relationship,
-    RelationshipFrom,
-    RelationshipTo,
-    StringProperty,
-    StructuredNode,
-    StructuredRel,
-    UniqueIdProperty,
-    VectorIndex,
-    ZeroOrOne,
-)
+from neomodel import EmailProperty, StructuredNode
 from neomodel.contrib.ontology import (
     SCHEMA_URL,
     build_ontology,
@@ -47,67 +25,19 @@ from neomodel.contrib.ontology import (
 )
 
 
-class OntoActedIn(StructuredRel):
-    """An actor's part in a movie."""
+@pytest.fixture(scope="module")
+def models():
+    # Imported lazily: see the ontology_models docstring.
+    from test.test_contrib import ontology_models
 
-    role = StringProperty(required=True, index=True)
-    billing = IntegerProperty()
-
-
-class OntoBase(StructuredNode):
-    __abstract_node__ = True
-    uid = UniqueIdProperty()
-
-
-class OntoPerson(OntoBase):
-    """A person."""
-
-    __label__ = "OntoPersonLabel"
-    __optional_labels__ = ["OntoVIP"]
-
-    name = StringProperty(required=True, help_text="Full name")
-    full_name = AliasProperty(to="name")
-    email = EmailProperty(unique_index=True)
-    genre = StringProperty(choices={"D": "Drama", "C": "Comedy"})
-    born = DateProperty()
-    seen = DateTimeProperty(db_property="last_seen")
-    bio = StringProperty(fulltext_index=FulltextIndex(analyzer="english"))
-    embedding = ArrayProperty(FloatProperty(), vector_index=VectorIndex(dimensions=3))
-
-    acted_in = RelationshipTo("OntoMovie", "ONTO_ACTED_IN", model=OntoActedIn)
-    lives_in = RelationshipTo("OntoCity", "ONTO_LIVES_IN", cardinality=One)
-    friends = Relationship("OntoPerson", "ONTO_FRIEND")
-
-
-class OntoActor(OntoPerson):
-    nickname = StringProperty(max_length=20, default="anon")
-
-
-class OntoMovie(StructuredNode):
-    title = StringProperty(index=True)
-    actors = RelationshipFrom(
-        OntoPerson, "ONTO_ACTED_IN", model=OntoActedIn, cardinality=OneOrMore
-    )
-    sequel = RelationshipTo("OntoMovie", "ONTO_SEQUEL", cardinality=ZeroOrOne)
-
-
-class OntoCity(StructuredNode):
-    name = StringProperty()
-
-
-class OntoAsyncThing(AsyncStructuredNode):
-    tag = StringProperty()
-    city = AsyncRelationshipTo(OntoCity, "ONTO_LOCATED_IN")
-
-
-CLASSES = [OntoPerson, OntoActor, OntoMovie, OntoCity, OntoAsyncThing]
+    return ontology_models
 
 
 @pytest.fixture
-def onto():
+def onto(models):
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", UserWarning)
-        return build_ontology(CLASSES, model_id="test-model", name="Test")
+        return build_ontology(models.CLASSES, model_id="test-model", name="Test")
 
 
 def _rel(onto, rel_type):
@@ -131,9 +61,9 @@ def test_top_level(onto):
     }
 
 
-def test_invalid_model_id():
+def test_invalid_model_id(models):
     with pytest.raises(ValueError, match="kebab-case"):
-        build_ontology(CLASSES, model_id="Not Kebab")
+        build_ontology(models.CLASSES, model_id="Not Kebab")
 
 
 def test_labels(onto):
@@ -231,7 +161,13 @@ def test_relationship_declared_on_both_ends_is_merged(onto):
     assert acted_in["to"] == {"node": "OntoMovie", "min_count": 1}
     assert acted_in["description"] == "An actor's part in a movie."
     assert acted_in["properties"]["role"]["must_exist"] is True
-    assert "constraints" not in acted_in
+    assert acted_in["constraints"] == {
+        "constraint_unique_ONTO_ACTED_IN_billing": {
+            "type": "UNIQUE",
+            "properties": ["billing"],
+            "name": "constraint_unique_ONTO_ACTED_IN_billing",
+        }
+    }
     rel_index = acted_in["extensions"]["indexes"]["index_ONTO_ACTED_IN_role"]
     assert "labels" not in rel_index
     custom = acted_in["extensions"]["custom"]["neomodel"]
@@ -259,9 +195,9 @@ def test_inherited_relationships_not_duplicated(onto):
     ]
 
 
-def test_undirected_relationship_is_flagged():
+def test_undirected_relationship_is_flagged(models):
     with pytest.warns(UserWarning, match="undirected"):
-        doc = build_ontology(CLASSES)
+        doc = build_ontology(models.CLASSES)
     friend = _rel(doc, "ONTO_FRIEND")
     assert friend["from"] == friend["to"] == {"node": "OntoPerson"}
     assert friend["extensions"]["custom"]["neomodel"]["direction"] == "EITHER"
@@ -273,27 +209,27 @@ def test_async_classes(onto):
     assert _rel(onto, "ONTO_LOCATED_IN")["to"] == {"node": "OntoCity"}
 
 
-def test_target_outside_export_uses_label():
-    doc = build_ontology([OntoMovie, OntoAsyncThing])
+def test_target_outside_export_uses_label(models):
+    doc = build_ontology([models.OntoMovie, models.OntoAsyncThing])
     assert _rel(doc, "ONTO_LOCATED_IN")["to"] == {"label": "OntoCity"}
     assert _rel(doc, "ONTO_ACTED_IN")["from"] == {"label": "OntoPersonLabel"}
 
 
-def test_no_custom():
+def test_no_custom(models):
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", UserWarning)
-        doc = build_ontology(CLASSES, include_custom=False)
+        doc = build_ontology(models.CLASSES, include_custom=False)
     assert "custom" not in json.dumps(doc)
     assert "extensions" not in doc
 
 
-def test_abstract_and_discovery():
+def test_abstract_and_discovery(models):
     discovered = discover_node_classes()
-    assert OntoPerson in discovered and OntoAsyncThing in discovered
-    assert OntoBase not in discovered
+    assert models.OntoPerson in discovered and models.OntoAsyncThing in discovered
+    assert models.OntoBase not in discovered
     assert StructuredNode not in discovered
     # Abstract classes passed explicitly are ignored too
-    assert "OntoBase" not in build_ontology([OntoBase, OntoCity])["nodes"]
+    assert "OntoBase" not in build_ontology([models.OntoBase, models.OntoCity])["nodes"]
 
 
 def test_serialisation_round_trip(onto):
@@ -302,12 +238,12 @@ def test_serialisation_round_trip(onto):
     assert yaml.safe_load(to_yaml(onto)) == onto
 
 
-def test_generate_ontology_formats():
-    assert json.loads(generate_ontology([OntoCity]))["nodes"]["OntoCity"]
+def test_generate_ontology_formats(models):
+    assert json.loads(generate_ontology([models.OntoCity]))["nodes"]["OntoCity"]
     pytest.importorskip("yaml")
-    assert "OntoCity:" in generate_ontology([OntoCity], fmt="yaml")
+    assert "OntoCity:" in generate_ontology([models.OntoCity], fmt="yaml")
     with pytest.raises(ValueError, match="Unsupported format"):
-        generate_ontology([OntoCity], fmt="xml")
+        generate_ontology([models.OntoCity], fmt="xml")
 
 
 def test_yaml_without_pyyaml(monkeypatch):
@@ -455,11 +391,11 @@ def _assert_conforms(validator, doc: dict) -> None:
 
 
 @pytest.mark.parametrize("include_custom", [True, False])
-def test_conforms_to_spec(schema_validator, include_custom):
+def test_conforms_to_spec(models, schema_validator, include_custom):
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", UserWarning)
         doc = build_ontology(
-            CLASSES,
+            models.CLASSES,
             model_id="test-model",
             name="Test",
             description="Ontology test model",
@@ -472,40 +408,14 @@ def test_conforms_to_spec(schema_validator, include_custom):
     _assert_conforms(schema_validator, yaml.safe_load(to_yaml(doc)))
 
 
-def test_all_loaded_classes_conform_to_spec(schema_validator):
+def test_all_loaded_classes_conform_to_spec(models, schema_validator):
     # Every node class defined across the test suite modules imported so far.
     import test.diagram_classes  # noqa: F401
 
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", UserWarning)
         doc = build_ontology()
-    assert len(doc["nodes"]) >= len(CLASSES)
-    _assert_conforms(schema_validator, doc)
-
-
-def test_relationship_unique_constraint(schema_validator):
-    # Defined here rather than at module level: the sync suite's session fixture
-    # runs install_all_labels() over every loaded StructuredNode subclass, and a
-    # relationship unique_index raises FeatureNotSupported on Neo4j < 5.7. Root
-    # tests run after the sync suite (see conftest), so these stay out of it.
-    class OntoReviewed(StructuredRel):
-        score = IntegerProperty(unique_index=True)
-
-    class OntoFilm(StructuredNode):
-        title = StringProperty()
-
-    class OntoCritic(StructuredNode):
-        # A class reference: a local class can't be looked up by name.
-        reviewed = RelationshipTo(OntoFilm, "ONTO_REVIEWED", model=OntoReviewed)
-
-    doc = build_ontology([OntoCritic, OntoFilm])
-    assert _rel(doc, "ONTO_REVIEWED")["constraints"] == {
-        "constraint_unique_ONTO_REVIEWED_score": {
-            "type": "UNIQUE",
-            "properties": ["score"],
-            "name": "constraint_unique_ONTO_REVIEWED_score",
-        }
-    }
+    assert len(doc["nodes"]) >= len(models.CLASSES)
     _assert_conforms(schema_validator, doc)
 
 
