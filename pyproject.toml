@@ -52,12 +52,16 @@ dev = [
     "mypy",
     "pandas-stubs",
     "types-shapely",
-    "pydantic>=2.0"
+    "pydantic>=2.0",
+    "pyyaml",
+    "types-PyYAML",
+    "jsonschema"
 ]
 shapely = ["Shapely>=2.0.0"]
 pandas = ["pandas"]
 numpy = ["numpy"]
 pydantic = ["pydantic>=2.0"]
+ontology = ["pyyaml"]
 rust-driver-ext = ["neo4j-rust-ext~=6.1.0.0"]
 
 [build-system]
@@ -105,3 +109,4 @@ neomodel_install_labels = "neomodel.scripts.neomodel_install_labels:main"
 neomodel_remove_labels = "neomodel.scripts.neomodel_remove_labels:main"
 neomodel_inspect_database = "neomodel.scripts.neomodel_inspect_database:main"
 neomodel_generate_diagram = "neomodel.scripts.neomodel_generate_diagram:main"
+neomodel_generate_ontology = "neomodel.scripts.neomodel_generate_ontology:main"

@@ -37,6 +37,11 @@ Scripts
    :undoc-members:
    :show-inheritance:
 
+.. automodule:: neomodel.scripts.neomodel_generate_ontology
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 .. automodule:: neomodel.scripts.neomodel_install_labels
    :members:
    :undoc-members:
