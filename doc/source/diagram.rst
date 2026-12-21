@@ -107,16 +107,25 @@ Drawing rules
     [hubs]
     classes = ["Store"]
 
+See the `Complete example`_ for a larger model.
+
 Every list accepts the wildcards ``*``, ``?`` and ``[...]``, except ``classes``
 in ``[merge.*]`` and ``[hubs]``, and ``match``.
 
 ``[diagram]``
 -------------
 
-* ``title``, ``note``: text for the diagram.
+* ``title``, ``note``: text for the diagram, shown at the top of the page.
 * ``hide``: relationship types to leave out.
+
+.. image:: _static/diagram/hide.svg
+   :alt: Hiding CREATED_BY removes its lines. The objects stay.
+
 * ``plain_models``: relationship models that are not worth showing, for example
   a base model used on every relationship.
+
+.. image:: _static/diagram/plain_models.svg
+   :alt: The properties of AuditRel are no longer listed on the relationship.
 
 ``[merge.<rule>]``
 ------------------
@@ -126,27 +135,71 @@ class belongs to the first rule that takes it.
 
 * ``match``: class names containing ``{name}``. The rule above turns
   ``ProductRoot`` and ``ProductValue`` into ``Product``.
+* ``hide``: relationship types to hide between the merged classes. Any other
+  relationship between them stays visible, as a link from the object to itself.
+
+.. image:: _static/diagram/merge.svg
+   :alt: Two classes become one object. With hide, the links between them disappear.
+
 * ``classes``: the exact classes to merge, instead of ``match``.
 * ``name``: the object's name. Defaults to ``{name}``, or to the rule's own name
   with ``classes``.
+
+.. image:: _static/diagram/classes.svg
+   :alt: CardPayment and Invoice become one object named Payment.
+
 * ``only``: limits ``match`` to these values of ``{name}``.
+
+.. image:: _static/diagram/only.svg
+   :alt: Only the Product classes are merged. The Category classes stay separate.
+
 * ``min``: how many of the classes must exist. Defaults to all of them, and is
-  never less than two.
-* ``hide``: relationship types to hide between the merged classes. Any other
-  relationship between them stays visible, as a link from the object to itself.
+  never less than two. Here the rule matches ``{name}Root``, ``{name}Value`` and
+  ``{name}Draft``, but there is no ``CategoryDraft``.
+
+.. image:: _static/diagram/min.svg
+   :alt: With min set to 2, Category is merged although it has only two of the three classes.
+
 * ``version``: classes that stand for one version of the object. Links that end
   on one of them are marked, because pointing to a fixed version is not the same
-  as pointing to the object.
+  as pointing to the object. Here an order contains one version of a product.
+
+.. image:: _static/diagram/version.svg
+   :alt: A small v marks the end of the CONTAINS link.
 
 Abstract classes are merged with each other, but never with concrete ones.
 
 ``[groups.<name>]``
 -------------------
 
-Sorts objects into groups. Use ``/`` in the name to nest a group in another.
+Sorts objects into groups.
 
 * ``classes``: class names.
 * ``modules``: module names, such as ``shop.catalog`` or ``*.catalog``.
+
+Here ``Store`` is defined in the module ``shop.people``, and a rule moves it to the
+group of ``shop.sales``:
+
+.. code-block:: toml
+
+    [groups.People]
+    modules = ["shop.people"]
+
+    [groups.Catalog]
+    modules = ["shop.catalog"]
+
+    [groups.Sales]
+    classes = ["Store"]
+    modules = ["shop.sales"]
+
+.. image:: _static/diagram/groups.svg
+   :alt: Store moves from the group People to the group Sales.
+
+Use ``/`` in the name to nest a group in another, such as
+``[groups."Catalog/Products"]`` and ``[groups."Catalog/Supply"]``:
+
+.. image:: _static/diagram/nested_groups.svg
+   :alt: The overview shows Products and Supply inside Catalog.
 
 ``classes`` wins over ``modules``, then the first group in the file wins. Without
 any group, each module is a group. If you define some groups, the remaining
@@ -158,8 +211,93 @@ objects are placed by module and reported in a warning.
 * ``classes``: names of objects linked to so many others that their links are
   better folded away. For a merged object, use its merged name.
 
+Links from other groups become a line of text on the other object. Links inside
+the hub's own group are still drawn. Here the hub is ``Store``:
+
+.. image:: _static/diagram/hubs.svg
+   :alt: Order and Product list their link to Store as text instead of a line.
+
 The document lists candidates under ``suggested_hubs``. An object can have many
 links because it is central to the model, so the choice is yours.
+
+Complete example
+----------------
+
+This file uses every option. It is a shortened version of the rules for
+`OpenStudyBuilder <https://github.com/NovoNordisk-OpenSource/openstudybuilder-solution>`_,
+an open source application with more than 250 node classes.
+
+.. code-block:: toml
+
+    [diagram]
+    title = "OpenStudyBuilder schema"
+    note = "Simplified. See the Physical view for every class."
+    hide = ["BEFORE", "AFTER"]          # links to the audit trail
+    plain_models = ["ClinicalMdrRel"]   # base relationship model, adds no information
+
+    # --- Merge rules: the first rule that takes a class wins, so exceptions go first
+
+    # Five classes -> one object: CTTermRoot, CTTermNameRoot, CTTermNameValue... -> CTTerm
+    [merge.terminology]
+    match = [
+        "{name}Root",
+        "{name}NameRoot",
+        "{name}NameValue",
+        "{name}AttributesRoot",
+        "{name}AttributesValue",
+    ]
+    hide = ["HAS_NAME_ROOT", "HAS_ATTRIBUTES_ROOT", "HAS_VERSION", "LATEST*"]
+    version = ["*Value"]
+
+    # "{name}" alone matches any class, so "only" says which names to look at.
+    # DatasetClass has no SponsorModel class: "min" accepts two classes out of three.
+    [merge.data_models]
+    match = ["{name}", "{name}Instance", "SponsorModel{name}Instance"]
+    only = ["Dataset*", "VariableClass"]
+    min = 2
+    hide = ["HAS_INSTANCE", "HAS_VERSION"]
+
+    # Exact classes and a chosen name, because a class called Odm already exists.
+    [merge.odm]
+    classes = ["OdmRoot", "OdmValue"]
+    name = "OdmObject"
+    hide = ["HAS_VERSION", "LATEST*"]
+    version = ["OdmValue"]
+
+    # The general rule: ActivityRoot + ActivityValue -> Activity, and so on.
+    [merge.versioned]
+    match = ["{name}Root", "{name}Value"]
+    hide = ["HAS_VERSION", "HAS_SCHEMA_VERSION", "LATEST*"]
+    version = ["*Value"]
+
+    # --- Groups: "classes" wins over "modules", then the first group wins
+
+    [groups."Library/Activities"]
+    modules = ["*.activities", "*.biomedical_concepts"]
+
+    [groups."Library/Data collection"]
+    modules = ["*.odm"]
+
+    [groups."Library/Other concepts"]
+    classes = ["Library", "Conjunction"]
+    modules = ["*.concepts", "*.compounds", "*.syntax"]
+
+    [groups."Study/Schedule of activities"]
+    classes = ["StudyActivity*", "StudySoA*"]   # taken out of the modules below
+
+    [groups."Study/Study design"]
+    modules = ["*.study", "*.study_*"]
+
+    [groups.Terminology]                        # a group does not need subgroups
+    modules = ["*.controlled_terminology", "*.dictionary", "*.standard_data_model"]
+
+    [groups.Other]
+    modules = ["*"]                             # everything left over, without a warning
+
+    # --- Hubs: named as in the diagram, so "Study" and not "StudyRoot"
+
+    [hubs]
+    classes = ["Study", "Library", "CTTermContext"]
 
 The document
 ============

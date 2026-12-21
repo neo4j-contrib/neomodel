@@ -432,7 +432,10 @@
 
   /* Overview: groups are placed on rows, then rows, groups and subgroups are swapped while that shortens the links. */
   function arrange(D, weight) {
-    const PER = Math.max(4, Math.min(6, Math.ceil(Math.sqrt(D.groups.length * 1.6)))),
+    const PER = Math.max(
+        Math.min(4, D.groups.length),
+        Math.min(6, Math.ceil(Math.sqrt(D.groups.length * 1.6))),
+      ),
       nested = D.groups.some((g) => g.includes("/"));
     const blocks = nested
       ? TOPS.map((t) => ({ t, subs: D.groups.filter((g) => top(g) === t) }))
@@ -548,7 +551,10 @@
               id: "d:" + g,
               g,
               title: leaf(g),
-              sub: list.length + " objects" + (cls > list.length ? ", " + cls + " classes" : ""),
+              sub:
+                list.length +
+                (list.length > 1 ? " objects" : " object") +
+                (cls > list.length ? ", " + cls + " classes" : ""),
               rows: r,
               width: cw,
               height: CH,
