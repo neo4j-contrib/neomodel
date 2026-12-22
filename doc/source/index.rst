@@ -89,6 +89,7 @@ Contents
    hooks
    batch
    pydantic
+   diagram
    ontology
    configuration
    extending

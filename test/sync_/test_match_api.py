@@ -21,6 +21,7 @@ from neomodel import (
 )
 from neomodel._async_compat.util import Util
 from neomodel.exceptions import MultipleNodesReturned, RelationshipClassNotDefined
+from neomodel.semantic_filters import VectorFilter
 from neomodel.sync_.match import (
     Collect,
     Last,
@@ -1473,3 +1474,28 @@ def test_includes_filter_invalid_arguments():
     nodeset = Player.nodes.filter(tags__includes_any="striker")
     with pytest.raises(ValueError, match=r"Value must be a list or tuple"):
         nodeset.all()
+
+
+def test_negated_unary_filter_has_no_parameter():
+    qb = QueryBuilder(NodeSet(Coffee))
+    qb.build_where_stmt("coffee", [{"__NOT__": {"price": ("IS NULL", None)}}], Coffee)
+    assert qb._ast.where == ["NOT coffee.price IS NULL"]
+    assert not qb._query_params
+
+
+@mark_sync_test
+def test_skip_without_limit():
+    node_set = NodeSet(Coffee).__getitem__(slice(2, None))
+    qb = QueryBuilder(node_set).build_ast()
+    query = qb.build_query()
+    assert query.endswith(" SKIP 2")
+    assert " LIMIT " not in query
+
+
+def test_semantic_filter_as_positional_argument():
+    first = VectorFilter(topk=1, vector_attribute_name="v", candidate_vector=[0.1])
+    second = VectorFilter(topk=2, vector_attribute_name="v", candidate_vector=[0.2])
+    node_set = NodeSet(Coffee).filter(first, second, name="Java")
+    # Only the first semantic filter is used, and none reaches the Q filters.
+    assert node_set.semantic_query is first
+    assert "VectorFilter" not in repr(node_set.q_filters)

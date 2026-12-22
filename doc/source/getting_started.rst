@@ -150,7 +150,8 @@ You can generate a class diagram of your models using the ``neomodel_generate_di
 
 You must specify a directory in which to lookup neomodel classes (nodes and rels). Typing '.' will search in your whole directory.
 
-You have the option to generate the diagram in different file types using ``--file-type`` : ``arrows``, ``puml`` (which uses the dot notation).
+You have the option to generate the diagram in different file types using ``--file-type`` : ``arrows``, ``puml`` (which uses the dot notation),
+``html`` (an interactive page) or ``json`` (data for other tools). The last two can also simplify large models. See :ref:`diagram`.
 
 Ommitting the ``--write-to-dir`` option will default to the current directory.
 
@@ -158,7 +159,7 @@ Ommitting the ``--write-to-dir`` option will default to the current directory.
 
     Property types and the presence of indexes, constraints and required rules will be displayed on the nodes.
     
-    Relationship properties are not supported in the diagram generation.
+    Relationship properties are only included in the ``html`` and ``json`` file types.
 
 Export to the Ontology Graph Specification
 ==========================================

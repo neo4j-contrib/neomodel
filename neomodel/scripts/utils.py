@@ -35,13 +35,19 @@ def load_python_module_or_file(name):
     print(f"Loaded {name}")
 
 
-def recursive_list_classes(cls, exclude_list=None):  # recursively return all subclasses
-    subclasses = cls.__subclasses__()
-    if not subclasses:  # base case: no more subclasses
-        return []
-    elif cls not in exclude_list:
-        return [s for s in subclasses if s not in exclude_list] + [
-            g
-            for s in cls.__subclasses__()
-            for g in recursive_list_classes(s, exclude_list=exclude_list)
-        ]
+def recursive_list_classes(cls, exclude_list=None):
+    """
+    Return every subclass of ``cls``, at any depth: direct subclasses first.
+
+    Classes in ``exclude_list`` are left out, but their own subclasses are not.
+    """
+    exclude_list = exclude_list or []
+    found = []
+    # Depth-first, without recursion: each class lists its direct subclasses,
+    # then each of those is expanded in turn.
+    todo = [cls]
+    while todo:
+        subclasses = todo.pop().__subclasses__()
+        found += [s for s in subclasses if s not in exclude_list]
+        todo += reversed(subclasses)
+    return found
