@@ -42,7 +42,12 @@ def recursive_list_classes(cls, exclude_list=None):
     Classes in ``exclude_list`` are left out, but their own subclasses are not.
     """
     exclude_list = exclude_list or []
-    subclasses = cls.__subclasses__()
-    return [s for s in subclasses if s not in exclude_list] + [
-        g for s in subclasses for g in recursive_list_classes(s, exclude_list)
-    ]
+    found = []
+    # Depth-first, without recursion: each class lists its direct subclasses,
+    # then each of those is expanded in turn.
+    todo = [cls]
+    while todo:
+        subclasses = todo.pop().__subclasses__()
+        found += [s for s in subclasses if s not in exclude_list]
+        todo += reversed(subclasses)
+    return found
