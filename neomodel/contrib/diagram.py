@@ -95,7 +95,8 @@ def discover_classes() -> list[type]:
     seen: dict[type, None] = {}
 
     def walk(cls: type) -> None:
-        for sub in cls.__subclasses__():
+        subclasses: list[type] = cls.__subclasses__()
+        for sub in subclasses:
             if sub not in seen:
                 seen[sub] = None
                 walk(sub)
