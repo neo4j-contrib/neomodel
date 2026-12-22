@@ -6,32 +6,32 @@
 
 ::
 
-    usage: _neomodel_generate_diagram [-h] [--file-type <arrows|puml>] [--write-to-dir <someapp/diagrams> ...]
-    
-    Connects to a Neo4j database and inspects existing nodes and relationships.
-    Infers the schema of the database and generates Python class definitions.
+    usage: neomodel_generate_diagram [-h] [-T <arrows|puml|html|json>] [-D someapp/diagrams]
+                                     [-c diagram.toml] [--init-config]
+                                     <someapp/models/app.py> ...
 
-    If a connection URL is not specified, the tool will look up the environment 
-    variable NEO4J_BOLT_URL. If that environment variable is not set, the tool
-    will attempt to connect to the default URL bolt://neo4j:neo4j@localhost:7687
+    Loads the given modules or files and generates a diagram of every neomodel
+    node and relationship definition found. No database connection is needed.
 
-    If a file is specified, the tool will write the class definitions to that file.
-    If no file is specified, the tool will print the class definitions to stdout.
-
-    Note : this script only has a synchronous mode.
-    
     options:
         -h, --help            show this help message and exit
-        -T, --file-type <arrows|puml>
-                            File type to produce. Accepts PlantUML (puml) or Arrows.app (arrows). Default is Arrows.
+        -T, --file-type <arrows|puml|html|json>
+                              File type to produce. Accepts Arrows.app (arrows), PlantUML (puml),
+                              an interactive page (html) or diagram data for other tools (json).
+                              Default is arrows.
         -D, --write-to-dir someapp/diagrams
-                            Directory where to write output file. Default is current directory.
+                              Directory where to write output file. Default is current directory.
+        -c, --config diagram.toml
+                              TOML file with drawing rules. Only with --file-type html or json.
+        --init-config         Print a first TOML file with drawing rules for these models, then exit.
 """
 
 import argparse
+import contextlib
 import json
 import math
 import os
+import sys
 import textwrap
 
 from neomodel import (
@@ -53,8 +53,20 @@ from neomodel import (
     UniqueIdProperty,
 )
 from neomodel.contrib import AsyncSemiStructuredNode, SemiStructuredNode
-from neomodel.contrib.spatial_properties import PointProperty
+from neomodel.contrib.diagram import (
+    build_diagram,
+    draft_config,
+    load_config,
+    to_html,
+    to_json,
+)
 from neomodel.scripts.utils import load_python_module_or_file, recursive_list_classes
+
+try:
+    from neomodel.contrib.spatial_properties import PointProperty
+except ImportError:
+    # Shapely is not installed, so no model can have a PointProperty.
+    PointProperty = None
 
 
 def generate_plantuml(classes):
@@ -120,7 +132,7 @@ def transform_property_type(prop_definition):
         return "float"
     elif isinstance(prop_definition, ArrayProperty):
         return f"list[{transform_property_type(prop_definition.base_property)}]"
-    elif isinstance(prop_definition, PointProperty):
+    elif PointProperty is not None and isinstance(prop_definition, PointProperty):
         return "point"
 
 
@@ -174,21 +186,26 @@ def generate_arrows_json(classes):
                 "style": {},
                 "labels": [cls.__name__],
                 "properties": {
-                    prop: parse_property_key(
-                        cls.defined_properties(aliases=False, rels=False)[prop]
-                    )
-                    for prop in cls.defined_properties(aliases=False, rels=False)
+                    prop: parse_property_key(definition)
+                    for prop, definition in cls.defined_properties(
+                        aliases=False, rels=False
+                    ).items()
                 },
             }
         )
 
         # Prepare relationships
-        for _, rel in cls.defined_properties(aliases=False, properties=False).items():
-            target_cls = [
-                _class for _class in classes if _class.__name__ == rel._raw_class
-            ][0]
-            target_idx = classes.index(target_cls)
+        for rel in cls.defined_properties(aliases=False, properties=False).values():
+            target_idx = next(
+                i
+                for i, _class in enumerate(classes)
+                if _class.__name__ == rel._raw_class
+            )
             target_id = f"n{target_idx}"
+            if isinstance(rel, (RelationshipTo, AsyncRelationshipTo)):
+                from_id, to_id = node_id, target_id
+            else:
+                from_id, to_id = target_id, node_id
             # Create edges
             edges.append(
                 {
@@ -196,22 +213,8 @@ def generate_arrows_json(classes):
                     "type": rel.definition["relation_type"],
                     "style": {},
                     "properties": {},
-                    "fromId": (
-                        node_id
-                        if (
-                            isinstance(rel, RelationshipTo)
-                            or isinstance(rel, AsyncRelationshipTo)
-                        )
-                        else target_id
-                    ),
-                    "toId": (
-                        target_id
-                        if (
-                            isinstance(rel, RelationshipTo)
-                            or isinstance(rel, AsyncRelationshipTo)
-                        )
-                        else node_id
-                    ),
+                    "fromId": from_id,
+                    "toId": to_id,
                 }
             )
 
@@ -233,20 +236,26 @@ def generate_arrows_json(classes):
     )
 
 
+def generate_from_diagram_data(file_type, config_path=None):
+    try:
+        config = load_config(config_path) if config_path else None
+    except (ImportError, OSError, ValueError) as exc:
+        sys.exit(f"Error: could not use {config_path}: {exc}")
+    diagram = build_diagram(config=config)
+    for warning in diagram["warnings"]:
+        print("Warning:", warning, file=sys.stderr)
+    if file_type == "html":
+        return "model_diagram.html", to_html(diagram)
+    return "model_diagram_data.json", to_json(diagram)
+
+
 def main():
     # Parse command line arguments
     parser = argparse.ArgumentParser(
         description=textwrap.dedent(
             """
-            Connects to a Neo4j database and inspects existing nodes and relationships.
-            Infers the schema of the database and generates Python class definitions.
-
-            If a connection URL is not specified, the tool will look up the environment 
-            variable NEO4J_BOLT_URL. If that environment variable is not set, the tool
-            will attempt to connect to the default URL bolt://neo4j:neo4j@localhost:7687
-
-            If a file is specified, the tool will write the class definitions to that file.
-            If no file is specified, the tool will print the class definitions to stdout.
+            Loads the given modules or files and generates a diagram of every neomodel
+            node and relationship definition found. No database connection is needed.
             """
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -263,10 +272,10 @@ def main():
     parser.add_argument(
         "-T",
         "--file-type",
-        metavar="<arrows|puml>",
+        metavar="<arrows|puml|html|json>",
         type=str,
         default="arrows",
-        help="File type to produce. Accepts : [arrows, puml]. Default is arrows.",
+        help="File type to produce. Accepts : [arrows, puml, html, json]. Default is arrows.",
     )
 
     parser.add_argument(
@@ -278,7 +287,33 @@ def main():
         help="Directory where to write output file. Default is current directory.",
     )
 
+    parser.add_argument(
+        "-c",
+        "--config",
+        metavar="diagram.toml",
+        type=str,
+        default=None,
+        help="TOML file with drawing rules. Only with --file-type html or json.",
+    )
+
+    parser.add_argument(
+        "--init-config",
+        action="store_true",
+        help="Print a first TOML file with drawing rules for these models, then exit.",
+    )
+
     args = parser.parse_args()
+
+    if args.config and args.file_type not in ("html", "json"):
+        parser.error("--config can only be used with --file-type html or json")
+
+    if args.init_config:
+        # Keep stdout clean for the configuration itself.
+        with contextlib.redirect_stdout(sys.stderr):
+            for app in args.apps:
+                load_python_module_or_file(app)
+        print(draft_config())
+        return
 
     for app in args.apps:
         load_python_module_or_file(app)
@@ -294,6 +329,8 @@ def main():
         filename, output = generate_plantuml(classes)
     elif args.file_type == "arrows":
         filename, output = generate_arrows_json(classes)
+    elif args.file_type in ("html", "json"):
+        filename, output = generate_from_diagram_data(args.file_type, args.config)
     else:
         raise ValueError(f"Unsupported file type : {args.file_type}")
 

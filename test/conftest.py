@@ -46,8 +46,6 @@ def pytest_addoption(parser):
 def pytest_collection_modifyitems(items):
     async_items = []
     sync_items = []
-    async_connect_to_aura_items = []
-    sync_connect_to_aura_items = []
     root_items = []
 
     for item in items:
@@ -56,27 +54,14 @@ def pytest_collection_modifyitems(items):
         if directory == "test_contrib":
             directory = item.fspath.dirname.split("/")[-2]
 
-        if "connect_to_aura" in item.name:
-            if directory == "async_":
-                async_connect_to_aura_items.append(item)
-            elif directory == "sync_":
-                sync_connect_to_aura_items.append(item)
+        if directory == "async_":
+            async_items.append(item)
+        elif directory == "sync_":
+            sync_items.append(item)
         else:
-            if directory == "async_":
-                async_items.append(item)
-            elif directory == "sync_":
-                sync_items.append(item)
-            else:
-                root_items.append(item)
+            root_items.append(item)
 
-    new_order = (
-        async_items
-        + async_connect_to_aura_items
-        + sync_items
-        + root_items
-        + sync_connect_to_aura_items
-    )
-    items[:] = new_order
+    items[:] = async_items + sync_items + root_items
 
 
 def check_and_skip_neo4j_least_version(required_least_neo4j_version, message):

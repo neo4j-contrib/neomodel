@@ -1,3 +1,5 @@
+.. _batch:
+
 =====================
 Batch node operations
 =====================
@@ -145,6 +147,7 @@ Examples of different merge key configurations::
     }, merge_by={'label': 'Person', 'keys': ['email', 'age']}) # For when your node has multiple labels
 
 Only explicitly provided properties will be updated on the node in all other cases::
+
     class NodeWithDefaultProp(AsyncStructuredNode):
         name = StringProperty(required=True)
         age = IntegerProperty(default=30)
@@ -252,6 +255,7 @@ For example::
 The **required** and **unique** properties are used as keys to match nodes,
 all other properties being used only when a new node is created.
 For example::
+
     class Person(StructuredNode):
         name = StringProperty(required=True)
         age = IntegerProperty()

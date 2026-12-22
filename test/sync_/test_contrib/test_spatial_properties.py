@@ -280,12 +280,8 @@ def test_equality_with_other_objects():
     """
     try:
         import shapely.geometry
-        from shapely import __version__
     except ImportError:
         pytest.skip("Shapely module not present")
-
-    if int("".join(__version__.split(".")[0:3])) < 200:
-        pytest.skip(f"Shapely 2.0 not present (Current version is {__version__}")
 
     assert neomodel.contrib.spatial_properties.NeomodelPoint(
         (0, 0)

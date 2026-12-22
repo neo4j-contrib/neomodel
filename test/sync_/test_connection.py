@@ -1,4 +1,3 @@
-import os
 from test._async_compat import (
     mark_async_function_auto_fixture,
     mark_sync_session_auto_fixture,
@@ -17,21 +16,12 @@ from neomodel.sync_.connection import ConnectionManager, ensure_connection
 
 
 @mark_async_function_auto_fixture
-def setup_teardown(request):
+def setup_teardown():
     yield
     # Teardown actions after tests have run
     # Reconnect to initial URL for potential subsequent tests
-    # Skip reconnection for Aura tests except bolt+ssc parameter
-    should_reconnect = True
-    if (
-        "test_connect_to_aura" in request.node.name
-        and "bolt+ssc" not in request.node.name
-    ):
-        should_reconnect = False
-
-    if should_reconnect:
-        db.close_connection()
-        db.set_connection(url=get_config().database_url)
+    db.close_connection()
+    db.set_connection(url=get_config().database_url)
 
 
 @mark_sync_session_auto_fixture
@@ -259,42 +249,35 @@ def test_parse_driver_from_url_missing_password_raises():
 
 
 @mark_sync_test
-@pytest.mark.parametrize("protocol", ["neo4j+s", "neo4j+ssc", "bolt+s", "bolt+ssc"])
-def test_connect_to_aura(protocol):
-    # Skip test if Aura credentials are not available (e.g., in external PRs)
-    required_env_vars = [
-        "AURA_TEST_DB_USER",
-        "AURA_TEST_DB_PASSWORD",
-        "AURA_TEST_DB_HOSTNAME",
-    ]
-    missing_vars = [
-        var
-        for var in required_env_vars
-        if var not in os.environ or os.environ[var] == ""
-    ]
-    if missing_vars:
-        pytest.skip(
-            f"Skipping Aura test - missing environment variables: {', '.join(missing_vars)}"
-        )
-
-    cypher_return = "hello world"
-    default_cypher_query = f"RETURN '{cypher_return}'"
-    db.close_connection()
-
-    _set_connection(protocol=protocol)
-    result, _ = db.cypher_query(default_cypher_query)
-
-    assert len(result) > 0
-    assert result[0][0] == cypher_return
+@pytest.mark.parametrize("scheme", ["neo4j+s", "neo4j+ssc", "bolt+s", "bolt+ssc"])
+def test_secure_scheme_builds_encrypted_driver(scheme):
+    # Aura and other TLS deployments use the +s / +ssc schemes, which already
+    # carry the encryption settings: the driver raises ConfigurationError if
+    # encrypted or trusted_certificates is also passed. Building the driver
+    # does not connect, so a real driver against an unresolvable host checks
+    # that neomodel leaves those options out, without needing a server.
+    manager = ConnectionManager()
+    manager._parse_driver_from_url(f"{scheme}://user:pass@nowhere.invalid:7687")
+    try:
+        assert manager.driver.encrypted is True
+    finally:
+        manager.driver.close()
 
 
-def _set_connection(protocol):
-    aura_test_db_user = os.environ["AURA_TEST_DB_USER"]
-    aura_test_db_password = os.environ["AURA_TEST_DB_PASSWORD"]
-    aura_test_db_hostname = os.environ["AURA_TEST_DB_HOSTNAME"]
-
-    database_url = f"{protocol}://{aura_test_db_user}:{aura_test_db_password}@{aura_test_db_hostname}"
-    db.set_connection(url=database_url)
+@mark_sync_test
+def test_plain_scheme_applies_encryption_config():
+    # Without +s / +ssc, encryption comes from config.encrypted.
+    config = get_config()
+    original = config.encrypted
+    config.encrypted = True
+    manager = ConnectionManager()
+    try:
+        manager._parse_driver_from_url("bolt://user:pass@nowhere.invalid:7687")
+        assert manager.driver.encrypted is True
+    finally:
+        config.encrypted = original
+        if manager.driver is not None:
+            manager.driver.close()
 
 
 # ---------------------------------------------------------------------------
@@ -380,6 +363,17 @@ def test_ensure_connection_decorator_with_driver():
     test_db = MockDB()
     result = test_db.test_method()
     assert result == "success"
+
+
+def test_ensure_connection_decorator_keeps_metadata():
+    """The decorated method keeps its name and docstring for docs and editors."""
+
+    @ensure_connection
+    def documented_method(self):
+        """Some documentation."""
+
+    assert documented_method.__name__ == "documented_method"
+    assert documented_method.__doc__ == "Some documentation."
 
 
 # ---------------------------------------------------------------------------

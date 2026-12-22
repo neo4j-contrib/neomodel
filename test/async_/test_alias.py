@@ -32,3 +32,8 @@ async def test_alias():
     assert jim.name == "Jim"
     assert jim.full_name == "Jim"
     assert "full_name" not in AliasTestNode.deflate(jim.__properties__)
+
+
+def test_order_by_alias_uses_the_aliased_property():
+    node_set = AliasTestNode.nodes.order_by("-full_name", "long_name")
+    assert node_set.order_by_elements == ["name DESC", "name"]

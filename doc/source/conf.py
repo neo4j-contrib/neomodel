@@ -109,6 +109,9 @@ pygments_style = "sphinx"
 
 # -- Options for HTML output ----------------------------------------------
 
+# Where the documentation is published, used for canonical links.
+html_baseurl = "https://neo4j-contrib.github.io/neomodel/"
+
 # The theme to use for HTML and HTML Help pages.  See the documentation for
 # a list of builtin themes.
 html_theme = "alabaster"

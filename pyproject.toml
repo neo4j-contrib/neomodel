@@ -11,12 +11,13 @@ maintainers = [
 description = "An object mapper for the neo4j graph database."
 readme = "README.md"
 keywords = ["graph", "neo4j", "ORM", "OGM", "mapper"]
-license = {text = "MIT"}
+license = {text = "MIT AND EPL-2.0"}  # EPL-2.0: elkjs, in neomodel/contrib/_diagram_page
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     'Intended Audience :: Developers',
     'Operating System :: OS Independent',
     'License :: OSI Approved :: MIT License',
+    'License :: OSI Approved :: Eclipse Public License 2.0 (EPL-2.0)',
     'Programming Language :: Python',
     'Topic :: Software Development :: Libraries :: Python Modules',
     "Programming Language :: Python :: 3",
@@ -30,7 +31,7 @@ requires-python = ">=3.10"
 dynamic = ["version"]
 
 [project.urls]
-documentation = "https://neomodel.readthedocs.io/en/latest/"
+documentation = "https://neo4j-contrib.github.io/neomodel/"
 repository = "http://github.com/neo4j-contrib/neomodel"
 changelog = "https://github.com/neo4j-contrib/neomodel/releases"
 
@@ -52,12 +53,18 @@ dev = [
     "mypy",
     "pandas-stubs",
     "types-shapely",
-    "pydantic>=2.0"
+    "pydantic>=2.0",
+    "pyyaml",
+    "types-PyYAML",
+    "jsonschema",
+    "tomli; python_version < '3.11'"
 ]
 shapely = ["Shapely>=2.0.0"]
 pandas = ["pandas"]
 numpy = ["numpy"]
 pydantic = ["pydantic>=2.0"]
+ontology = ["pyyaml"]
+diagram = ["tomli; python_version < '3.11'"]
 rust-driver-ext = ["neo4j-rust-ext~=6.1.0.0"]
 
 [build-system]
@@ -68,7 +75,7 @@ build-backend = "setuptools.build_meta"
 version = {attr = "neomodel._version.__version__"}
 
 [tool.setuptools.package-data]
-"neomodel" = ["py.typed"]
+"neomodel" = ["py.typed", "contrib/_diagram_page/*"]
 
 [tool.setuptools.packages.find]
 where = ["./"]
@@ -105,3 +112,4 @@ neomodel_install_labels = "neomodel.scripts.neomodel_install_labels:main"
 neomodel_remove_labels = "neomodel.scripts.neomodel_remove_labels:main"
 neomodel_inspect_database = "neomodel.scripts.neomodel_inspect_database:main"
 neomodel_generate_diagram = "neomodel.scripts.neomodel_generate_diagram:main"
+neomodel_generate_ontology = "neomodel.scripts.neomodel_generate_ontology:main"

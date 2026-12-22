@@ -16,7 +16,7 @@ connecting to localhost with default credentials. ::
 
 This must be called early on in your app, if you are using Django the `settings.py` file is ideal.
 
-See the Configuration page (:ref:`_configuration_options_doc`) for config options.
+See the Configuration page (:ref:`configuration_options_doc`) for config options.
 
 If you are using your neo4j server for the first time you will need to change the default password.
 This can be achieved by visiting the neo4j admin panel (default: ``http://localhost:7474`` ).
@@ -150,7 +150,8 @@ You can generate a class diagram of your models using the ``neomodel_generate_di
 
 You must specify a directory in which to lookup neomodel classes (nodes and rels). Typing '.' will search in your whole directory.
 
-You have the option to generate the diagram in different file types using ``--file-type`` : ``arrows``, ``puml`` (which uses the dot notation).
+You have the option to generate the diagram in different file types using ``--file-type`` : ``arrows``, ``puml`` (which uses the dot notation),
+``html`` (an interactive page) or ``json`` (data for other tools). The last two can also simplify large models. See :ref:`diagram`.
 
 Ommitting the ``--write-to-dir`` option will default to the current directory.
 
@@ -158,7 +159,16 @@ Ommitting the ``--write-to-dir`` option will default to the current directory.
 
     Property types and the presence of indexes, constraints and required rules will be displayed on the nodes.
     
-    Relationship properties are not supported in the diagram generation.
+    Relationship properties are only included in the ``html`` and ``json`` file types.
+
+Export to the Ontology Graph Specification
+==========================================
+You can export your models as a `Neo4j Ontology Graph Specification <https://neo4j.com/docs/ontology-graph-spec/>`_
+document, in JSON or YAML, using the ``neomodel_generate_ontology`` command::
+
+    $ neomodel_generate_ontology models/my_models.py --id my-app -o ontology.yaml
+
+See :ref:`ontology` for the options and how models are mapped.
 
 Create, Update, Delete operations
 =================================
