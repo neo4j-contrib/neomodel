@@ -10,7 +10,7 @@ from neo4j.exceptions import SessionExpired
 from neomodel import AsyncStructuredNode, StringProperty, adb
 from neomodel._async_compat.util import AsyncLock, AsyncUtil
 from neomodel.async_.database import AsyncDatabase
-from neomodel.async_.query import AsyncQueryRunner
+from neomodel.async_.query import AsyncQueryRunner, _raise_for_constraint_violation
 from neomodel.config import get_config
 from neomodel.exceptions import ConstraintValidationFailed, UniqueProperty
 
@@ -463,3 +463,9 @@ async def test_cypher_query_client_error_generic():
 
         with pytest.raises(ClientError):
             await test_db.cypher_query("MATCH (n) RETURN n")
+
+
+def test_constraint_violation_without_message_raises_generic():
+    # Some servers send no message: neomodel cannot tell which constraint failed.
+    with pytest.raises(ConstraintValidationFailed):
+        _raise_for_constraint_violation(_constraint_error(None), handle_unique=True)
