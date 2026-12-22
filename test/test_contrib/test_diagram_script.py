@@ -10,6 +10,7 @@ import sys
 
 import pytest
 
+from neomodel import StructuredNode
 from neomodel.scripts import neomodel_generate_diagram as script
 
 APP = "test/diagram_classes.py"
@@ -98,3 +99,14 @@ def test_main_reports_a_broken_config(monkeypatch, tmp_path):
 def test_main_unknown_file_type(monkeypatch, tmp_path):
     with pytest.raises(ValueError, match="Unsupported file type"):
         run(monkeypatch, "-T", "svg", "-D", str(tmp_path))
+
+
+def test_subclasses_of_excluded_classes_are_listed():
+    from neomodel.contrib import SemiStructuredNode
+    from neomodel.scripts.utils import recursive_list_classes
+
+    loose = type("DiagLoose", (SemiStructuredNode,), {"__module__": "diag.extra"})
+    looser = type("DiagLooser", (loose,), {"__module__": "diag.extra"})
+    found = recursive_list_classes(StructuredNode, exclude_list=[SemiStructuredNode])
+    assert SemiStructuredNode not in found
+    assert found.index(loose) < found.index(looser)
