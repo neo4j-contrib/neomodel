@@ -45,6 +45,17 @@ Available on
 
 Also check out DeepWiki : [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/neo4j-contrib/neomodel)
 
+# New in 7.1.0
+
+* **Interactive model diagrams**: `neomodel_generate_diagram` can draw your models as a single HTML page that works offline. See [Schema diagrams](https://neo4j-contrib.github.io/neomodel/diagram.html).
+* **Ontology export**: `neomodel_generate_ontology` exports your models as a Neo4j Ontology Graph Specification document, in JSON or YAML. See [Ontology export](https://neo4j-contrib.github.io/neomodel/ontology.html).
+* **Cypher 25 semantic search**: vector and full-text filters use the Cypher 25 `SEARCH` clause when the server supports it, with no code changes. See [Semantic indexes](https://neo4j-contrib.github.io/neomodel/semantic_indexes.html).
+
+### Breaking changes
+
+* Vector and full-text filters now always return the similarity score as the last element of each result tuple, including when combined with relationship filters.
+* Spatial properties require Shapely 2.0 or later.
+
 # New in 7.0.0
 
 * **Full typing support**: `NodeSet` is now generic over its node class and instance properties resolve to their Python values, so `MyNode.nodes.get()` and `node.some_property` are correctly typed in IDEs and type checkers. The package type-checks cleanly under mypy, enforced in CI.

@@ -43,30 +43,37 @@ To install from github::
 
 .. attention::
 
-    **New in 6.0**
+    **New in 7.1**
 
-    From now on, neomodel will use SemVer (major.minor.patch) for versioning.
+    - **Interactive model diagrams**: ``neomodel_generate_diagram`` can draw your models as a single HTML page that works offline. See :ref:`diagram`.
+    - **Ontology export**: ``neomodel_generate_ontology`` exports your models as a Neo4j Ontology Graph Specification document, in JSON or YAML. See :ref:`ontology`.
+    - **Cypher 25 semantic search**: vector and full-text filters use the Cypher 25 ``SEARCH`` clause when the server supports it, with no code changes. See :ref:`Semantic Indexes`.
 
-    This version introduces a modern configuration system, using a dataclass with typing, runtime and update validation rules, and environment variables support.
-    See the :ref:`configuration_options_doc` section for more details.
+    **Breaking changes in 7.1**
 
-    This version introduces the merge_by parameter for batch operations to customize merge behaviour (label and property keys).
-    See the :ref:`batch` section for more details.
+    - Vector and full-text filters now always return the similarity score as the last element of each result tuple, including when combined with relationship filters.
+    - Spatial properties require Shapely 2.0 or later. See :ref:`spatial_properties`.
 
-    **Breaking changes in 6.0**
+    **New in 7.0**
 
-    - The soft cardinality check is now available for all cardinalities, and strict check is enabled by default.
-    - List object resolution from Cypher was creating "2-depth" lists for no apparent reason. This release fixes this so that, for example "RETURN collect(node)" will return the nodes directly as a list in the result. In other words, you can extract this list at `results[0][0]` instead of `results[0][0][0]`
-    - AsyncDatabase / Database are now true singletons for clarity
-    - Standalone methods moved into the Database() class have been removed outside of the Database() class :
-        - change_neo4j_password
-        - clear_neo4j_database
-        - drop_constraints
-        - drop_indexes
-        - remove_all_labels
-        - install_labels
-        - install_all_labels
-    - Note : to call these methods with async, use the ones in the AsyncDatabase() _adb_ singleton.
+    - **Full typing support**: node sets are generic over their node class, and instance properties resolve to their Python values, so ``MyNode.nodes.get()`` and ``node.some_property`` are correctly typed in IDEs and type checkers.
+    - **Django-style bulk operations** on the node set: ``MyNode.nodes.bulk_create()``, ``bulk_create_or_update()``, ``bulk_get_or_create()`` and ``bulk_save()``. See :ref:`batch`.
+    - **Mutually exclusive relationships**, with the ``exclusion_group`` parameter. See :doc:`relationships`.
+    - **Array membership filters** for ``ArrayProperty``: ``includes``, ``includes_all`` and ``includes_any``. See :ref:`Filtering and ordering`.
+    - **Optional Pydantic bridge**, to generate Pydantic v2 models from node classes and convert between them. See :ref:`pydantic`.
+    - **Lazy node-class discovery**: redefining a class, for example on a hot reload, now always works. See :ref:`automatic_class_resolution`.
+
+    **Breaking changes in 7.0**
+
+    - ``RelationshipManager.match()`` and ``Traversal.match()`` now return a ``NodeSet`` instead of a ``Traversal``, which gives access to the full query API (``get``, ``first``, ``filter``, ``order_by``...).
+    - ``config.DATABASE_URL`` no longer defaults to ``bolt://neo4j:foobarbaz@localhost:7687``. Configure a connection explicitly, otherwise running a query raises an error. See :ref:`configuration_options_doc`.
+
+    **Deprecated in 7.0**
+
+    - ``create()``, ``create_or_update()`` and ``get_or_create()`` on the node class are replaced by the bulk operations above, and will be removed in 8.0.
+    - ``config.allow_reload`` is no longer needed. See :ref:`allowing_class_reloading`.
+
+    For all versions, see the `Changelog <https://github.com/neo4j-contrib/neomodel/blob/master/Changelog>`_.
 
 
 Contents
