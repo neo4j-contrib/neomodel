@@ -12,7 +12,7 @@ from neomodel._async_compat.util import Lock, Util
 from neomodel.config import get_config
 from neomodel.exceptions import ConstraintValidationFailed, UniqueProperty
 from neomodel.sync_.database import Database
-from neomodel.sync_.query import QueryRunner
+from neomodel.sync_.query import QueryRunner, _raise_for_constraint_violation
 
 
 class User2(StructuredNode):
@@ -461,3 +461,9 @@ def test_cypher_query_client_error_generic():
 
         with pytest.raises(ClientError):
             test_db.cypher_query("MATCH (n) RETURN n")
+
+
+def test_constraint_violation_without_message_raises_generic():
+    # Some servers send no message: neomodel cannot tell which constraint failed.
+    with pytest.raises(ConstraintValidationFailed):
+        _raise_for_constraint_violation(_constraint_error(None), handle_unique=True)
