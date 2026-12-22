@@ -6,15 +6,14 @@ For more information please see: https://github.com/neo4j-contrib/neomodel/issue
 
 import random
 from test._async_compat import mark_async_test
+from test.consts import SHAPELY_IS_NOT_INSTALLED_WARNING
 
 import neo4j.spatial
 import pytest
 
-from test.consts import SHAPELY_IS_NOT_INSTALLED_WARNING
-
 pytest.importorskip(
-  "shapely",
-  reason=SHAPELY_IS_NOT_INSTALLED_WARNING,
+    "shapely",
+    reason=SHAPELY_IS_NOT_INSTALLED_WARNING,
 )
 
 import neomodel
@@ -283,12 +282,8 @@ def test_equality_with_other_objects():
     """
     try:
         import shapely.geometry
-        from shapely import __version__
     except ImportError:
         pytest.skip("Shapely module not present")
-
-    if int("".join(__version__.split(".")[0:3])) < 200:
-        pytest.skip(f"Shapely 2.0 not present (Current version is {__version__}")
 
     assert neomodel.contrib.spatial_properties.NeomodelPoint(
         (0, 0)

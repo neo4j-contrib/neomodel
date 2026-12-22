@@ -15,7 +15,17 @@ from pathlib import Path
 
 import pytest
 
-from neomodel import StringProperty, StructuredNode
+from neomodel import (
+    ArrayProperty,
+    FloatProperty,
+    FulltextIndex,
+    One,
+    RelationshipTo,
+    StringProperty,
+    StructuredNode,
+    VectorIndex,
+    ZeroOrMore,
+)
 from neomodel.contrib.diagram import (
     _module_titles,
     build_diagram,
@@ -458,3 +468,70 @@ def test_script(tmp_path):
     assert broken.returncode == 1
     assert "Unknown table [nope]" in broken.stderr
     assert "Traceback" not in broken.stderr
+
+
+def _node(name, **attrs):
+    return type(name, (StructuredNode,), {"__module__": "diag.extra", **attrs})
+
+
+def test_index_flags():
+    node = _node(
+        "DiagSearchable",
+        text=StringProperty(fulltext_index=FulltextIndex()),
+        vector=ArrayProperty(FloatProperty(), vector_index=VectorIndex(2, "cosine")),
+    )
+    (described,) = build_diagram([node])["classes"].values()
+    props = described["properties"]
+    assert props["text"]["fulltext_index"]
+    assert props["vector"]["vector_index"]
+
+
+def test_conflicting_cardinalities_are_reported():
+    target = _node("DiagLimitTarget")
+    source = _node(
+        "DiagLimitSource",
+        one=RelationshipTo(target, "DIAG_LIMITED", cardinality=One),
+        many=RelationshipTo(target, "DIAG_LIMITED", cardinality=ZeroOrMore),
+    )
+    diagram = build_diagram([source, target])
+    assert any("cardinality 0..* conflicts with 1" in w for w in diagram["warnings"])
+
+
+def test_merge_must_be_a_table():
+    with pytest.raises(ValueError, match=r"\[merge\] must be a table"):
+        build_diagram([], {"merge": []})
+
+
+def test_merged_name_taken_twice():
+    nodes = [_node(f"DiagTwin{i}") for i in range(6)]
+    rules = {
+        f"rule{i}": {
+            "classes": [f"DiagTwin{2 * i}", f"DiagTwin{2 * i + 1}"],
+            "name": "Twin",
+        }
+        for i in range(3)
+    }
+    diagram = build_diagram(nodes, {"merge": rules})
+    assert {"Twin", "Twin (merged)", "Twin (merged 2)"} <= diagram["objects"].keys()
+
+
+def test_object_split_across_groups():
+    nodes = [_node("DiagLeft"), _node("DiagRight")]
+    config = {
+        "merge": {"pair": {"classes": ["DiagLeft", "DiagRight"], "name": "Both"}},
+        "groups": {"A": {"classes": ["DiagLeft"]}, "B": {"classes": ["DiagRight"]}},
+    }
+    diagram = build_diagram(nodes, config)
+    assert diagram["objects"]["Both"]["group"] == "A"
+    assert any("its classes are in A, B" in w for w in diagram["warnings"])
+
+
+def test_draft_config_lists_possible_hubs():
+    hub = _node("DiagCentre")
+    spokes = [
+        _node(f"DiagSpoke{i}", centre=RelationshipTo(hub, f"DIAG_NEAR_{i}"))
+        for i in range(13)
+    ]
+    draft = draft_config([hub, *spokes])
+    assert "# Candidates: DiagCentre" in draft
+    assert "[hubs]" in draft

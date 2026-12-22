@@ -25,8 +25,6 @@ import neo4j.spatial
 
 # If shapely is not installed, its import will fail and the spatial properties will not be available
 try:
-    from shapely import __version__ as shapely_version
-    from shapely.coords import CoordinateSequence
     from shapely.geometry import Point as ShapelyPoint
 except ImportError as exc:
     raise ImportError(
@@ -142,319 +140,170 @@ def _resolve_coordinates(crs, x, y, z, longitude, latitude, height):
     return crs, (float(_x), float(_y), float(_z))
 
 
-# Taking into account the Shapely 2.0.0 changes in the way POINT objects are initialisd.
-if int("".join(shapely_version.split(".")[0:3])) < 200:
+class NeomodelPoint:
+    """
+    Abstracts the Point spatial data type of Neo4j.
 
-    class NeomodelPoint(ShapelyPoint):
+    Note:
+    At the time of writing, Neo4j supports 2 main variants of Point:
+
+    1. A generic point defined over a Cartesian plane
+
+       * The minimum data to define a point is x, y [,z] when crs is either "cartesian" or "cartesian-3d"
+
+    2. A generic point defined over the WGS84 ellipsoid
+
+       * The minimum data to define a point is longitude, latitude [,Height] and the crs is then assumed
+         to be "wgs-84".
+    """
+
+    # def __init__(self, *args, crs=None, x=None, y=None, z=None, latitude=None, longitude=None, height=None, **kwargs):
+    def __init__(self, *args, **kwargs):
         """
-        Abstracts the Point spatial data type of Neo4j.
+        Creates a NeomodelPoint.
 
-        Note:
-        At the time of writing, Neo4j supports 2 main variants of Point:
-
-        1. A generic point defined over a Cartesian plane
-
-           * The minimum data to define a point is x, y [,z] when crs is either "cartesian" or "cartesian-3d"
-
-        2. A generic point defined over the WGS84 ellipsoid
-
-           * The minimum data to define a point is longitude, latitude [,Height] and the crs is then assumed
-             to be "wgs-84".
-        """
-
-        # def __init__(self, *args, crs=None, x=None, y=None, z=None, latitude=None, longitude=None, height=None, **kwargs):
-        def __init__(self, *args, **kwargs):
-            """
-            Creates a NeomodelPoint.
-
-            :param args: Positional arguments to emulate the behaviour of Shapely's Point (and specifically the copy
-            constructor)
-            :type args: list
-            :param crs: Coordinate Reference System, must be one of ['cartesian', 'cartesian-3d', 'wgs-84', 'wgs-84-3d']
-            :type crs: str
-            :param x: x coordinate of point
-            :type x: float
-            :param y: y coordinate of point
-            :type y: float
-            :param z: z coordinate of point if the crs is cartesian-3d
-            :type z: float
-            :param latitude: Latitude of point
-            :type latitude: float
-            :param longitude: Longitude of point
-            :type longitude: float
-            :param height: Height of point if the crs is wgs-84-3d
-            :type height: float
-            :param kwargs: Dictionary of keyword arguments
-            :type kwargs: dict
-            """
-
-            # Python2.7 Workaround for the order that the arguments get passed to the functions
-            crs = kwargs.pop("crs", None)
-            x = kwargs.pop("x", None)
-            y = kwargs.pop("y", None)
-            z = kwargs.pop("z", None)
-            longitude = kwargs.pop("longitude", None)
-            latitude = kwargs.pop("latitude", None)
-            height = kwargs.pop("height", None)
-
-            # CRS validity check is common to both types of constructors that follow
-            _validate_crs(crs)
-            self._crs = crs
-
-            # If positional arguments have been supplied, then this is a possible call to the copy constructor or
-            # initialisation by a coordinate iterable as per ShapelyPoint constructor.
-            if len(args) > 0:
-                point = args[0]
-                # If a coordinate iterable was passed, emulate a call with x,y[,z] parameters
-                if isinstance(point, (tuple, list)):
-                    x, y, z = _unpack_coordinate_iterable(point, z)
-                # If another "Point" was passed, then this is a call to the copy constructor
-                elif isinstance(point, ShapelyPoint):
-                    super().__init__(point)
-                    # If the other Point was a NeomodelPoint then it bears the CRS that is used to
-                    # interpret the points and this has to be carried over.
-                    if isinstance(point, NeomodelPoint):
-                        self._crs = point._crs
-                    else:
-                        self._crs = _crs_from_shapely_point(point, crs)
-                    return
-                else:
-                    raise TypeError(
-                        f"Invalid object passed to copy constructor. Expected NeomodelPoint or shapely Point, received {type(point)}"
-                    )
-
-            self._crs, coordinates = _resolve_coordinates(
-                crs, x, y, z, longitude, latitude, height
-            )
-            super().__init__(coordinates, **kwargs)
-
-        @property
-        def crs(self):
-            return self._crs
-
-        @property
-        def x(self):
-            if not self._crs.startswith("cartesian"):
-                raise TypeError(
-                    f'Invalid coordinate ("x") for points defined over {self.crs}'
-                )
-            return super().x
-
-        @property
-        def y(self):
-            if not self._crs.startswith("cartesian"):
-                raise TypeError(
-                    f'Invalid coordinate ("y") for points defined over {self.crs}'
-                )
-            return super().y
-
-        @property
-        def z(self):
-            if self._crs != "cartesian-3d":
-                raise TypeError(
-                    f'Invalid coordinate ("z") for points defined over {self.crs}'
-                )
-            return super().z
-
-        @property
-        def latitude(self):
-            if not self._crs.startswith("wgs-84"):
-                raise TypeError(
-                    f'Invalid coordinate ("latitude") for points defined over {self.crs}'
-                )
-            return super().y
-
-        @property
-        def longitude(self):
-            if not self._crs.startswith("wgs-84"):
-                raise TypeError(
-                    f'Invalid coordinate ("longitude") for points defined over {self.crs}'
-                )
-            return super().x
-
-        @property
-        def height(self):
-            if self._crs != "wgs-84-3d":
-                raise TypeError(
-                    f'Invalid coordinate ("height") for points defined over {self.crs}'
-                )
-            return super().z
-
-        # The following operations are necessary here due to the way queries (and more importantly their parameters) get
-        # combined and evaluated in neomodel. Specifically, query expressions get duplicated with deep copies and any valid
-        # datatype values should also implement these operations.
-        def __copy__(self):
-            return NeomodelPoint(self)
-
-        def __deepcopy__(self, memo):
-            return NeomodelPoint(self)
-
-else:
-
-    class NeomodelPoint:
-        """
-        Abstracts the Point spatial data type of Neo4j.
-
-        Note:
-        At the time of writing, Neo4j supports 2 main variants of Point:
-
-        1. A generic point defined over a Cartesian plane
-
-           * The minimum data to define a point is x, y [,z] when crs is either "cartesian" or "cartesian-3d"
-
-        2. A generic point defined over the WGS84 ellipsoid
-
-           * The minimum data to define a point is longitude, latitude [,Height] and the crs is then assumed
-             to be "wgs-84".
+        :param args: Positional arguments to emulate the behaviour of Shapely's Point (and specifically the copy
+        constructor)
+        :type args: list
+        :param crs: Coordinate Reference System, must be one of ['cartesian', 'cartesian-3d', 'wgs-84', 'wgs-84-3d']
+        :type crs: str
+        :param x: x coordinate of point
+        :type x: float
+        :param y: y coordinate of point
+        :type y: float
+        :param z: z coordinate of point if the crs is cartesian-3d
+        :type z: float
+        :param latitude: Latitude of point
+        :type latitude: float
+        :param longitude: Longitude of point
+        :type longitude: float
+        :param height: Height of point if the crs is wgs-84-3d
+        :type height: float
+        :param kwargs: Dictionary of keyword arguments
+        :type kwargs: dict
         """
 
-        # def __init__(self, *args, crs=None, x=None, y=None, z=None, latitude=None, longitude=None, height=None, **kwargs):
-        def __init__(self, *args, **kwargs):
-            """
-            Creates a NeomodelPoint.
+        # Python2.7 Workaround for the order that the arguments get passed to the functions
+        crs = kwargs.pop("crs", None)
+        x = kwargs.pop("x", None)
+        y = kwargs.pop("y", None)
+        z = kwargs.pop("z", None)
+        longitude = kwargs.pop("longitude", None)
+        latitude = kwargs.pop("latitude", None)
+        height = kwargs.pop("height", None)
 
-            :param args: Positional arguments to emulate the behaviour of Shapely's Point (and specifically the copy
-            constructor)
-            :type args: list
-            :param crs: Coordinate Reference System, must be one of ['cartesian', 'cartesian-3d', 'wgs-84', 'wgs-84-3d']
-            :type crs: str
-            :param x: x coordinate of point
-            :type x: float
-            :param y: y coordinate of point
-            :type y: float
-            :param z: z coordinate of point if the crs is cartesian-3d
-            :type z: float
-            :param latitude: Latitude of point
-            :type latitude: float
-            :param longitude: Longitude of point
-            :type longitude: float
-            :param height: Height of point if the crs is wgs-84-3d
-            :type height: float
-            :param kwargs: Dictionary of keyword arguments
-            :type kwargs: dict
-            """
+        # CRS validity check is common to both types of constructors that follow
+        _validate_crs(crs)
+        self._crs = crs
 
-            # Python2.7 Workaround for the order that the arguments get passed to the functions
-            crs = kwargs.pop("crs", None)
-            x = kwargs.pop("x", None)
-            y = kwargs.pop("y", None)
-            z = kwargs.pop("z", None)
-            longitude = kwargs.pop("longitude", None)
-            latitude = kwargs.pop("latitude", None)
-            height = kwargs.pop("height", None)
-
-            # CRS validity check is common to both types of constructors that follow
-            _validate_crs(crs)
-            self._crs = crs
-
-            # If positional arguments have been supplied, then this is a possible call to the copy constructor or
-            # initialisation by a coordinate iterable as per ShapelyPoint constructor.
-            if len(args) > 0:
-                point = args[0]
-                # If a coordinate iterable was passed, emulate a call with x,y[,z] parameters
-                if isinstance(point, (tuple, list)):
-                    x, y, z = _unpack_coordinate_iterable(point, z)
-                # If another "Point" was passed, then this is a call to the copy constructor
-                elif isinstance(point, NeomodelPoint):
-                    # A NeomodelPoint bears the CRS that is used to interpret the points and this has to be
-                    # carried over.
-                    self._shapely_point = ShapelyPoint(point.coords)
-                    self._crs = point.crs
-                    return
-                elif isinstance(point, ShapelyPoint):
-                    self._shapely_point = ShapelyPoint(point)
-                    self._crs = _crs_from_shapely_point(point, crs)
-                    return
-                else:
-                    raise TypeError(
-                        f"Invalid object passed to copy constructor. Expected NeomodelPoint or shapely Point, received {type(point)}"
-                    )
-
-            self._crs, coordinates = _resolve_coordinates(
-                crs, x, y, z, longitude, latitude, height
-            )
-            self._shapely_point = ShapelyPoint(coordinates)
-
-        @property
-        def crs(self):
-            return self._crs
-
-        @property
-        def x(self):
-            if not self._crs.startswith("cartesian"):
-                raise TypeError(
-                    f'Invalid coordinate ("x") for points defined over {self.crs}'
-                )
-            return self._shapely_point.x
-
-        @property
-        def y(self):
-            if not self._crs.startswith("cartesian"):
-                raise TypeError(
-                    f'Invalid coordinate ("y") for points defined over {self.crs}'
-                )
-            return self._shapely_point.y
-
-        @property
-        def z(self):
-            if self._crs != "cartesian-3d":
-                raise TypeError(
-                    f'Invalid coordinate ("z") for points defined over {self.crs}'
-                )
-            return self._shapely_point.z
-
-        @property
-        def latitude(self):
-            if not self._crs.startswith("wgs-84"):
-                raise TypeError(
-                    f'Invalid coordinate ("latitude") for points defined over {self.crs}'
-                )
-            return self._shapely_point.y
-
-        @property
-        def longitude(self):
-            if not self._crs.startswith("wgs-84"):
-                raise TypeError(
-                    f'Invalid coordinate ("longitude") for points defined over {self.crs}'
-                )
-            return self._shapely_point.x
-
-        @property
-        def height(self):
-            if self._crs != "wgs-84-3d":
-                raise TypeError(
-                    f'Invalid coordinate ("height") for points defined over {self.crs}'
-                )
-            return self._shapely_point.z
-
-        # The following operations are necessary here due to the way queries (and more importantly their parameters) get
-        # combined and evaluated in neomodel. Specifically, query expressions get duplicated with deep copies and any valid
-        # datatype values should also implement these operations.
-        def __copy__(self):
-            return NeomodelPoint(self)
-
-        def __deepcopy__(self, memo):
-            return NeomodelPoint(self)
-
-        def __getattr__(self, attr):
-            """
-            Route messages to the right underlying object.
-            """
-            return getattr(self._shapely_point, attr)
-
-        def __eq__(self, other):
-            """
-            Compare objects by value
-            """
-            if not isinstance(other, (ShapelyPoint, NeomodelPoint)):
-                raise ValueError(
-                    f"NeomodelPoint equality comparison expected NeomodelPoint or Shapely Point, received {type(other)}"
-                )
+        # If positional arguments have been supplied, then this is a possible call to the copy constructor or
+        # initialisation by a coordinate iterable as per ShapelyPoint constructor.
+        if len(args) > 0:
+            point = args[0]
+            # If a coordinate iterable was passed, emulate a call with x,y[,z] parameters
+            if isinstance(point, (tuple, list)):
+                x, y, z = _unpack_coordinate_iterable(point, z)
+            # If another "Point" was passed, then this is a call to the copy constructor
+            elif isinstance(point, NeomodelPoint):
+                # A NeomodelPoint bears the CRS that is used to interpret the points and this has to be
+                # carried over.
+                self._shapely_point = ShapelyPoint(point.coords)
+                self._crs = point.crs
+                return
+            elif isinstance(point, ShapelyPoint):
+                self._shapely_point = ShapelyPoint(point)
+                self._crs = _crs_from_shapely_point(point, crs)
+                return
             else:
-                if isinstance(other, ShapelyPoint):
-                    return self.coords[0] == other.coords[0]
-                else:
-                    return self.coords[0] == other.coords[0] and self.crs == other.crs
+                raise TypeError(
+                    f"Invalid object passed to copy constructor. Expected NeomodelPoint or shapely Point, received {type(point)}"
+                )
+
+        self._crs, coordinates = _resolve_coordinates(
+            crs, x, y, z, longitude, latitude, height
+        )
+        self._shapely_point = ShapelyPoint(coordinates)
+
+    @property
+    def crs(self):
+        return self._crs
+
+    @property
+    def x(self):
+        if not self._crs.startswith("cartesian"):
+            raise TypeError(
+                f'Invalid coordinate ("x") for points defined over {self.crs}'
+            )
+        return self._shapely_point.x
+
+    @property
+    def y(self):
+        if not self._crs.startswith("cartesian"):
+            raise TypeError(
+                f'Invalid coordinate ("y") for points defined over {self.crs}'
+            )
+        return self._shapely_point.y
+
+    @property
+    def z(self):
+        if self._crs != "cartesian-3d":
+            raise TypeError(
+                f'Invalid coordinate ("z") for points defined over {self.crs}'
+            )
+        return self._shapely_point.z
+
+    @property
+    def latitude(self):
+        if not self._crs.startswith("wgs-84"):
+            raise TypeError(
+                f'Invalid coordinate ("latitude") for points defined over {self.crs}'
+            )
+        return self._shapely_point.y
+
+    @property
+    def longitude(self):
+        if not self._crs.startswith("wgs-84"):
+            raise TypeError(
+                f'Invalid coordinate ("longitude") for points defined over {self.crs}'
+            )
+        return self._shapely_point.x
+
+    @property
+    def height(self):
+        if self._crs != "wgs-84-3d":
+            raise TypeError(
+                f'Invalid coordinate ("height") for points defined over {self.crs}'
+            )
+        return self._shapely_point.z
+
+    # The following operations are necessary here due to the way queries (and more importantly their parameters) get
+    # combined and evaluated in neomodel. Specifically, query expressions get duplicated with deep copies and any valid
+    # datatype values should also implement these operations.
+    def __copy__(self):
+        return NeomodelPoint(self)
+
+    def __deepcopy__(self, memo):
+        return NeomodelPoint(self)
+
+    def __getattr__(self, attr):
+        """
+        Route messages to the right underlying object.
+        """
+        return getattr(self._shapely_point, attr)
+
+    def __eq__(self, other):
+        """
+        Compare objects by value
+        """
+        if not isinstance(other, (ShapelyPoint, NeomodelPoint)):
+            raise ValueError(
+                f"NeomodelPoint equality comparison expected NeomodelPoint or Shapely Point, received {type(other)}"
+            )
+        else:
+            if isinstance(other, ShapelyPoint):
+                return self.coords[0] == other.coords[0]
+            else:
+                return self.coords[0] == other.coords[0] and self.crs == other.crs
 
 
 class PointProperty(Property):
