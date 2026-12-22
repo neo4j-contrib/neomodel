@@ -81,6 +81,9 @@ _CONFIG_KEYS: dict[str, dict[str, type[Any]]] = {
 # Fewest neighbours for an object to be suggested as a hub.
 _HUB_MIN_NEIGHBOURS = 12
 
+# The part of a merge pattern that stands for the object name.
+_NAME = "{name}"
+
 
 # --------------------------------------------------------------------------- #
 # Reading the classes
@@ -188,67 +191,99 @@ def _read_relationships(
                 inherited += 1
                 continue
             where = f"{ids[cls]}.{attr}"
-            try:
-                rel_def.lookup_node_class()
-            except (AttributeError, ImportError, KeyError, ValueError) as exc:
-                warnings.append(f"{where}: target class not found ({exc})")
+            target = _target(rel_def, ids, where, warnings)
+            if target is None:
                 continue
-            target = rel_def.definition["node_class"]
-            if target not in ids:
-                warnings.append(f"{where}: {target.__name__} is not in the diagram")
-                continue
-
-            direction = rel_def.definition["direction"]
-            rel_type = rel_def.definition["relation_type"]
-            undirected = direction == RelationshipDirection.EITHER
-            start, end = ids[cls], ids[target]
-            if direction == RelationshipDirection.INCOMING:
-                start, end = end, start
-            elif undirected and (end, rel_type, start, True) in found:
-                # Already declared from the other side.
-                start, end = end, start
-            entry = found.setdefault(
-                (start, rel_type, end, undirected),
-                {
-                    "type": rel_type,
-                    "from": start,
-                    "to": end,
-                    "from_count": None,
-                    "to_count": None,
-                    "directed": not undirected,
-                },
-            )
-
-            # A cardinality limits the nodes at the other end.
-            this_is_start = (
-                direction != RelationshipDirection.INCOMING and start == ids[cls]
-            )
-            far = "to_count" if this_is_start else "from_count"
-            count = _MULTIPLICITIES.get(_cardinality_name(rel_def.manager) or "")
-            if entry[far] is None:
-                entry[far] = count
-            elif count not in (None, entry[far]):
-                warnings.append(
-                    f"{where}: cardinality {count} conflicts with {entry[far]}, "
-                    "declared elsewhere for the same relationship"
-                )
+            entry, this_is_start = _entry(found, rel_def, ids[cls], ids[target])
+            _join_count(entry, rel_def, this_is_start, where, warnings)
             model = rel_def.definition["model"]
             if model is not None:
                 models[model] = None
-                current = entry.setdefault("model", model)
-                if issubclass(model, current):
-                    # Both ends may name a model: keep the more specific one.
-                    entry["model"] = model
-                elif not issubclass(current, model):
-                    warnings.append(
-                        f"{where}: model {model.__name__} conflicts with "
-                        f"{current.__name__}, declared elsewhere for the same "
-                        "relationship"
-                    )
+                _join_model(entry, model, where, warnings)
             group = rel_def.definition.get("exclusion_group")
             if group:
                 entry["exclusion_group"] = {"class": ids[cls], "name": group}
     return list(found.values()), models, declared, inherited
+
+
+def _target(
+    rel_def: Any, ids: dict[type, str], where: str, warnings: list[str]
+) -> type | None:
+    """The class at the other end, if it is in the diagram."""
+    try:
+        rel_def.lookup_node_class()
+    except (AttributeError, ImportError, KeyError, ValueError) as exc:
+        warnings.append(f"{where}: target class not found ({exc})")
+        return None
+    target = rel_def.definition["node_class"]
+    if target not in ids:
+        warnings.append(f"{where}: {target.__name__} is not in the diagram")
+        return None
+    return target
+
+
+def _entry(
+    found: dict[tuple, dict[str, Any]], rel_def: Any, here: str, there: str
+) -> tuple[dict[str, Any], bool]:
+    """
+    The entry for this relationship, shared by the declarations of both ends,
+    and whether the declaring class is its start.
+    """
+    direction = rel_def.definition["direction"]
+    rel_type = rel_def.definition["relation_type"]
+    undirected = direction == RelationshipDirection.EITHER
+    start, end = here, there
+    # An undirected relationship may already be declared from the other side.
+    if direction == RelationshipDirection.INCOMING or (
+        undirected and (end, rel_type, start, True) in found
+    ):
+        start, end = end, start
+    entry = found.setdefault(
+        (start, rel_type, end, undirected),
+        {
+            "type": rel_type,
+            "from": start,
+            "to": end,
+            "from_count": None,
+            "to_count": None,
+            "directed": not undirected,
+        },
+    )
+    return entry, direction != RelationshipDirection.INCOMING and start == here
+
+
+def _join_count(
+    entry: dict[str, Any],
+    rel_def: Any,
+    this_is_start: bool,
+    where: str,
+    warnings: list[str],
+) -> None:
+    """A cardinality limits the nodes at the other end."""
+    far = "to_count" if this_is_start else "from_count"
+    count = _MULTIPLICITIES.get(_cardinality_name(rel_def.manager) or "")
+    if entry[far] is None:
+        entry[far] = count
+    elif count not in (None, entry[far]):
+        warnings.append(
+            f"{where}: cardinality {count} conflicts with {entry[far]}, "
+            "declared elsewhere for the same relationship"
+        )
+
+
+def _join_model(
+    entry: dict[str, Any], model: type, where: str, warnings: list[str]
+) -> None:
+    """Both ends may name a model: keep the more specific one."""
+    current = entry.setdefault("model", model)
+    if issubclass(model, current):
+        entry["model"] = model
+    elif not issubclass(current, model):
+        warnings.append(
+            f"{where}: model {model.__name__} conflicts with "
+            f"{current.__name__}, declared elsewhere for the same "
+            "relationship"
+        )
 
 
 def _read(classes: Iterable[type] | None) -> dict[str, Any]:
@@ -342,7 +377,7 @@ def _check_config(config: Mapping[str, Any]) -> None:
     for name, rule in config.get("merge", {}).items():
         if ("match" in rule) == ("classes" in rule):
             raise ValueError(f"[merge.{name}] needs either 'match' or 'classes'")
-        if any("{name}" not in pattern for pattern in rule.get("match", [])):
+        if any(_NAME not in pattern for pattern in rule.get("match", [])):
             raise ValueError(f"Every 'match' in [merge.{name}] must contain {{name}}")
 
 
@@ -356,11 +391,11 @@ def _any_match(value: str, patterns: Iterable[str]) -> bool:
 
 
 def _captured_name(pattern: str, value: str) -> str | None:
-    before, after = pattern.split("{name}", 1)
+    before, after = pattern.split(_NAME, 1)
     match = re.fullmatch(
         re.escape(before)
         + "(?P<name>.+)"
-        + re.escape(after).replace(re.escape("{name}"), "(?P=name)"),
+        + re.escape(after).replace(re.escape(_NAME), "(?P=name)"),
         value,
     )
     return match["name"] if match else None
@@ -380,8 +415,8 @@ def _candidates(
                 captured[got] = None
     return [
         (
-            rule.get("name", "{name}").replace("{name}", got),
-            [pattern.replace("{name}", got) for pattern in rule["match"]],
+            rule.get("name", _NAME).replace(_NAME, got),
+            [pattern.replace(_NAME, got) for pattern in rule["match"]],
         )
         for got in captured
     ]
@@ -561,24 +596,11 @@ def _place_abstract(
         for parent in obj["extends"]:
             children[parent].append(name)
 
-    def concrete_groups(name: str) -> set[str]:
-        groups: set[str] = set()
-        todo, seen = [name], {name}
-        while todo:
-            current = todo.pop()
-            if not objects[current]["abstract"]:
-                groups.add(objects[current]["group"])
-            for child in children[current]:
-                if child not in seen:
-                    seen.add(child)
-                    todo.append(child)
-        return groups
-
     linked = {link[side] for link in links for side in ("from", "to")}
     dropped = set()
     for name, obj in objects.items():
         if obj["abstract"]:
-            groups = concrete_groups(name)
+            groups = _concrete_groups(name, objects, children)
             if len(groups) == 1:
                 obj["group"] = groups.pop()
             elif name not in linked:
@@ -587,6 +609,23 @@ def _place_abstract(
         obj["shared_bases"] = [p for p in obj["extends"] if p in dropped]
         obj["extends"] = [p for p in obj["extends"] if p not in dropped]
     return {name: obj for name, obj in objects.items() if name not in dropped}
+
+
+def _concrete_groups(
+    name: str, objects: Mapping[str, Any], children: Mapping[str, list[str]]
+) -> set[str]:
+    """The groups of the concrete objects that extend this one, at any depth."""
+    groups: set[str] = set()
+    todo, seen = [name], {name}
+    while todo:
+        current = todo.pop()
+        if not objects[current]["abstract"]:
+            groups.add(objects[current]["group"])
+        for child in children[current]:
+            if child not in seen:
+                seen.add(child)
+                todo.append(child)
+    return groups
 
 
 def _suggest_hubs(objects: Mapping[str, Any], links: list[dict[str, Any]]) -> list[str]:
@@ -715,7 +754,7 @@ def to_html(diagram: Mapping[str, Any]) -> str:
     # Without "<", no text from the models can close the script element.
     data = to_json(diagram, indent=None).strip().replace("<", "\\u003c")
     parts = {
-        "<!--TITLE-->": html.escape(diagram["title"]),
+        "__TITLE__": html.escape(diagram["title"]),
         "<!--DATA-->": f'<script type="application/json" id="data">{data}</script>',
         "<!--ELK-->": script("elk.bundled.js"),
         "<!--LAYOUT-->": script("layout.js"),
@@ -724,6 +763,33 @@ def to_html(diagram: Mapping[str, Any]) -> str:
     template = (page / "index.html").read_text(encoding="utf-8")
     # One pass, so that nothing inserted is searched for placeholders.
     return re.sub("|".join(parts), lambda match: parts[match[0]], template)
+
+
+def _draft_merge(raw: Mapping[str, Any], names: set[str]) -> dict[str, Any] | None:
+    """
+    A rule to merge ``<Name>Root`` / ``<Name>Value`` pairs, if there are several.
+
+    Under ``rare``, it also gives the relationship types between the classes of a
+    pair that are not hidden.
+    """
+    pairs = {n[:-4] for n in names if n.endswith("Root") and n[:-4] + "Value" in names}
+    if len(pairs) < 2:
+        return None
+    inside: Counter[str] = Counter()
+    for rel in raw["relationships"]:
+        start, end = (raw["classes"][rel[side]]["name"] for side in ("from", "to"))
+        for pair in pairs:
+            if {start, end} == {f"{pair}Root", f"{pair}Value"}:
+                inside[rel["type"]] += 1
+    # Versioning links repeat over most pairs. A type found on only a few
+    # of them more likely carries meaning, so it stays visible.
+    usual = max(2, len(pairs) // 5)
+    return {
+        "match": ["{name}Root", "{name}Value"],
+        "hide": sorted(t for t, count in inside.items() if count >= usual),
+        "version": ["*Value"],
+        "rare": sorted(t for t, count in inside.items() if count < usual),
+    }
 
 
 def draft_config(classes: Iterable[type] | None = None) -> str:
@@ -743,25 +809,9 @@ def draft_config(classes: Iterable[type] | None = None) -> str:
     out = ["[diagram]", 'title = "My schema"', ""]
     config: dict[str, Any] = {}
 
-    names = {c["name"] for c in concrete.values()}
-    pairs = {n[:-4] for n in names if n.endswith("Root") and n[:-4] + "Value" in names}
-    if len(pairs) > 1:
-        inside: Counter[str] = Counter()
-        for rel in raw["relationships"]:
-            start, end = (raw["classes"][rel[side]]["name"] for side in ("from", "to"))
-            for pair in pairs:
-                if {start, end} == {f"{pair}Root", f"{pair}Value"}:
-                    inside[rel["type"]] += 1
-        # Versioning links repeat over most pairs. A type found on only a few
-        # of them more likely carries meaning, so it stays visible.
-        usual = max(2, len(pairs) // 5)
-        hide = sorted(t for t, count in inside.items() if count >= usual)
-        rare = sorted(t for t, count in inside.items() if count < usual)
-        rule = {
-            "match": ["{name}Root", "{name}Value"],
-            "hide": hide,
-            "version": ["*Value"],
-        }
+    rule = _draft_merge(raw, {c["name"] for c in concrete.values()})
+    if rule:
+        rare = rule.pop("rare")
         config["merge"] = {"versioned": rule}
         out.append("[merge.versioned]")
         out += [f"{key} = {text(value)}" for key, value in rule.items()]

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title><!--TITLE--></title>
+    <title>__TITLE__</title>
     <style>
       :root {
         color-scheme: light dark;
@@ -111,6 +111,9 @@
       }
       .seg {
         display: flex;
+        border: 0;
+        margin: 0;
+        padding: 0;
       }
       .seg button {
         border-radius: 0;
@@ -647,18 +650,18 @@
   </head>
   <body>
     <header>
-      <h1><!--TITLE--></h1>
+      <h1>__TITLE__</h1>
       <small id="note"></small>
-      <div class="seg" id="lv" role="group" aria-label="Model level">
+      <fieldset class="seg" id="lv" aria-label="Model level">
         <button id="logical" aria-pressed="true">Logical</button
         ><button id="physical" aria-pressed="false">Physical</button>
-      </div>
+      </fieldset>
       <button id="props" aria-pressed="false">Properties</button
       ><button id="areas" aria-pressed="true">Inheritance areas</button
       ><button id="hubs" aria-pressed="false">Hub links</button>
     </header>
     <nav id="tabs" aria-label="Views"></nav>
-    <aside id="tree">
+    <aside id="tree" aria-label="Objects">
       <input
         id="q"
         type="search"
@@ -674,10 +677,10 @@
       <div class="float">
         <button id="zo" aria-label="Zoom out">−</button
         ><button id="zi" aria-label="Zoom in">+</button><button id="fit">Fit</button
-        ><span id="stat" role="status"></span>
+        ><output id="stat"></output>
       </div>
     </main>
-    <aside id="info"></aside>
+    <aside id="info" aria-label="Details"></aside>
     <!--DATA-->
     <!-- elkjs 0.9.3, Copyright (c) Kiel University and others, EPL-2.0 (https://www.eclipse.org/legal/epl-2.0/).
      Source code: https://github.com/kieler/elkjs/tree/0.9.3 -->

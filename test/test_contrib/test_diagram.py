@@ -90,7 +90,8 @@ def test_class_details(plain):
     assert list(manager["properties"]) == ["level"]
     assert manager["inherited_properties"] == 5
     auditable = plain["classes"]["DiagAuditable"]
-    assert auditable["abstract"] and auditable["labels"] == []
+    assert auditable["abstract"]
+    assert auditable["labels"] == []
 
 
 def test_two_sided_relationship_is_joined(plain):
@@ -179,7 +180,8 @@ def test_same_class_name_in_two_modules():
 
 def test_discovery_leaves_out_neomodel_classes(models):
     found = discover_classes()
-    assert models.DiagAuditable in found and models.DiagAsyncThing in found
+    assert models.DiagAuditable in found
+    assert models.DiagAsyncThing in found
     assert not [c for c in found if c.__module__.startswith("neomodel.")]
 
 
@@ -197,7 +199,8 @@ def test_merge(models):
     }
     # Not listed in "hide", so it stays visible as a link from the object to itself.
     replaced = _rel(diagram, "REPLACED_BY")
-    assert replaced["to_version"] and "from_version" not in replaced
+    assert replaced["to_version"]
+    assert "from_version" not in replaced
     assert _rel(diagram, "DIAG_SOLD_IN")["from_version"]
     assert diagram["stats"]["hidden_relationships"] == 4
 
@@ -209,7 +212,8 @@ def test_merge_rule_options(models):
         "partial": {"match": ["{name}Store", "{name}Flagship", "{name}X"], "min": 2},
     }
     objects = build_diagram(models.CLASSES, {"merge": rules})["objects"]
-    assert "DiagTag" in objects and "DiagProduct" not in objects
+    assert "DiagTag" in objects
+    assert "DiagProduct" not in objects
     assert objects["Payment"]["classes"] == ["DiagCard", "DiagCash"]
     assert objects["Diag"]["classes"] == ["DiagStore", "DiagFlagship"]
 
@@ -363,9 +367,10 @@ def test_html_is_one_self_contained_file(models):
     # data, elkjs, layout.js and app.js, all inline
     assert page.count("<script") == page.count("</script>") == 4
     assert not re.search(r"<(script|link|img)[^>]+(src|href)=", page)
-    assert not re.search("<!--[A-Z]+-->", page)
+    assert not re.search("<!--[A-Z]+-->|__TITLE__", page)
     # Required by the licence of elkjs.
-    assert "EPL-2.0" in page and "https://github.com/kieler/elkjs" in page
+    assert "EPL-2.0" in page
+    assert "https://github.com/kieler/elkjs" in page
 
 
 def test_html_escapes_text_from_the_models():
@@ -408,7 +413,8 @@ def test_page_can_lay_out_the_data(models, tmp_path):
     assert result.returncode == 0, result.stderr
     drawn = json.loads(result.stdout)
     for svg in drawn.values():
-        assert "NaN" not in svg and "undefined" not in svg
+        assert "NaN" not in svg
+        assert "undefined" not in svg
     for name in diagram["objects"]:
         assert f'data-n="{name}"' in drawn["logical"]
     for link in diagram["links"]:
@@ -435,7 +441,8 @@ def test_script(tmp_path):
     assert result.returncode == 0, result.stderr
     assert "Warning: hub 'Ghost' is not an object" in result.stderr
     written = json.loads((tmp_path / "model_diagram_data.json").read_text())
-    assert written["format"] == 1 and written["links"]
+    assert written["format"] == 1
+    assert written["links"]
 
     result = run("-T", "html", "-c", str(config), "-D", str(tmp_path))
     assert result.returncode == 0, result.stderr
