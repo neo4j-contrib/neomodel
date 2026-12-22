@@ -138,6 +138,50 @@ def test_vectorfilter_with_node_propertyfilter():
 
 
 @mark_sync_test
+def test_vectorfilter_with_custom_label():
+    """
+    Tests that filters apply to the node found by the vector query when the
+    label differs from the class name, including when it contains spaces.
+    """
+    # Vector Indexes only exist from 5.13 onwards
+    if not db.version_is_higher_than(VERSION_VECTOR_INDEXES_SUPPORT):
+        pytest.skip("Vector Index not Generally Available in Neo4j.")
+
+    class VectorCustomLabel(StructuredNode):
+        __label__ = "VectorOtherLabel"
+        name = StringProperty()
+        vector = ArrayProperty(
+            base_property=FloatProperty(), vector_index=VectorIndex(2, "cosine")
+        )
+
+    class VectorSpacedLabel(StructuredNode):
+        __label__ = "Vector Spaced Label"
+        name = StringProperty()
+        vector = ArrayProperty(
+            base_property=FloatProperty(), vector_index=VectorIndex(2, "cosine")
+        )
+
+    for node_class in (VectorCustomLabel, VectorSpacedLabel):
+        db.install_labels(node_class)
+        wait_for_indexes_ready()
+
+        node_class(name="John", vector=[0.5, 0.5]).save()
+        node_class(name="Fred", vector=[1.0, 0.0]).save()
+
+        result = node_class.nodes.filter(
+            vector_filter=VectorFilter(
+                topk=3, vector_attribute_name="vector", candidate_vector=[0.25, 0]
+            ),
+            name="John",
+        ).all()
+
+        assert len(result) == 1
+        assert isinstance(result[0][0], node_class)
+        assert result[0][0].name == "John"
+        assert isinstance(result[0][1], float)
+
+
+@mark_sync_test
 def test_dont_duplicate_vector_filter_node():
     """
     Tests the situation that another node have the same filter value.

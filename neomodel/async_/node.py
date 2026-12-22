@@ -379,7 +379,7 @@ class AsyncStructuredNode(NodeBase):
         query_params["source_id"] = await adb.parse_element_id(
             relationship.source.element_id
         )
-        query = f"MATCH (source:{relationship.source.__label__}) WHERE {await adb.get_id_method()}(source) = $source_id\n "
+        query = f"MATCH (source:{escape_label(relationship.source.__label__)}) WHERE {await adb.get_id_method()}(source) = $source_id\n "
         query += "WITH source\n UNWIND $merge_params as params \n "
         query += "MERGE "
         if rel_props:
@@ -446,7 +446,7 @@ class AsyncStructuredNode(NodeBase):
         # property maps, rather than issuing one CREATE per node.
         query = (
             "UNWIND $create_params AS create_param\n"
-            f"CREATE (n:{':'.join(cls.inherited_labels())})\n"
+            f"CREATE (n:{':'.join(escape_label(label) for label in cls.inherited_labels())})\n"
             "SET n = create_param\n"
         )
 
@@ -583,7 +583,7 @@ class AsyncStructuredNode(NodeBase):
             ]
             create_query = (
                 "UNWIND $create_params AS create_param\n"
-                f"CREATE (n:{':'.join(cls.inherited_labels())})\n"
+                f"CREATE (n:{':'.join(escape_label(label) for label in cls.inherited_labels())})\n"
                 "SET n = create_param\n"
                 "RETURN n"
             )
@@ -844,7 +844,10 @@ class AsyncStructuredNode(NodeBase):
                 query_params = {}
             if self.inherited_labels():
                 query += "\n".join(
-                    [f"SET n:`{label}`" for label in self.inherited_labels()]
+                    [
+                        f"SET n:{escape_label(label)}"
+                        for label in self.inherited_labels()
+                    ]
                 )
             await self.cypher(query, query_params)
         elif hasattr(self, "deleted") and self.deleted:

@@ -131,7 +131,7 @@ async def test_filter_exclude_via_labels():
 
     results = [node async for node in qb._execute()]
 
-    assert "(coffee:Coffee)" in qb._ast.match
+    assert "(coffee:`Coffee`)" in qb._ast.match
     assert qb._ast.result_class
     assert len(results) == 1
     assert isinstance(results[0], Coffee)
@@ -143,7 +143,7 @@ async def test_filter_exclude_via_labels():
     qb = await AsyncQueryBuilder(node_set).build_ast()
 
     results = [node async for node in qb._execute()]
-    assert "(coffee:Coffee)" in qb._ast.match
+    assert "(coffee:`Coffee`)" in qb._ast.match
     assert "NOT" in qb._ast.where[0]
     assert len(results) == 1
     assert results[0].name == "Kenco"

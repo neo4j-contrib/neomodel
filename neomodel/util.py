@@ -1,3 +1,4 @@
+import re
 import warnings
 from enum import IntEnum
 from types import FrameType
@@ -61,6 +62,17 @@ def escape_identifier(identifier: str) -> str:
 def escape_label(label: str) -> str:
     """Backtick-escape a label. Alias of :func:`escape_identifier`."""
     return escape_identifier(label)
+
+
+def label_to_variable_name(label: str) -> str:
+    """
+    Derive a Cypher variable name from a node label: lowercased, with every
+    character that is not allowed in an unquoted variable replaced by an
+    underscore (e.g. ``My Label`` becomes ``my_label``).
+    """
+    name = re.sub(r"\W", "_", str(label).lower())
+    # Variables cannot start with a digit
+    return f"_{name}" if name[:1].isdigit() else name
 
 
 def escape_cypher_string_literal(value: str) -> str:

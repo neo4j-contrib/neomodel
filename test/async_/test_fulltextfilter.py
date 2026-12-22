@@ -143,6 +143,54 @@ async def test_fulltextfilter_with_node_propertyfilter():
 
 
 @mark_async_test
+async def test_fulltextfilter_with_custom_label():
+    """
+    Tests that filters apply to the node found by the fulltext query when the
+    label differs from the class name, including when it contains spaces.
+    """
+
+    if not await adb.version_is_higher_than(VERSION_FULLTEXT_INDEXES_SUPPORT):
+        pytest.skip(f"Not supported before {VERSION_FULLTEXT_INDEXES_SUPPORT}")
+
+    class FulltextCustomLabel(AsyncStructuredNode):
+        __label__ = "FulltextOtherLabel"
+        description = StringProperty(
+            fulltext_index=FulltextIndex(
+                analyzer="standard-no-stop-words", eventually_consistent=False
+            )
+        )
+        other = StringProperty()
+
+    class FulltextSpacedLabel(AsyncStructuredNode):
+        __label__ = "Fulltext Spaced Label"
+        description = StringProperty(
+            fulltext_index=FulltextIndex(
+                analyzer="standard-no-stop-words", eventually_consistent=False
+            )
+        )
+        other = StringProperty()
+
+    for node_class in (FulltextCustomLabel, FulltextSpacedLabel):
+        await adb.install_labels(node_class)
+        await wait_for_indexes_ready()
+
+        await node_class(other="thing", description="Another thing").save()
+        await node_class(other="other thing", description="Another other thing").save()
+
+        result = await node_class.nodes.filter(
+            fulltext_filter=FulltextFilter(
+                topk=3, fulltext_attribute_name="description", query_string="thing"
+            ),
+            other="thing",
+        ).all()
+
+        assert len(result) == 1
+        assert isinstance(result[0][0], node_class)
+        assert result[0][0].other == "thing"
+        assert isinstance(result[0][1], float)
+
+
+@mark_async_test
 async def test_fulltextfilter_threshold():
     """
     Tests that the fulltext query is run, and only nodes above threshold returns.
