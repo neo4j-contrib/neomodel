@@ -4,8 +4,26 @@ Sync API Documentation
   
 Core
 ====
-.. automodule:: neomodel.sync_.core
+.. automodule:: neomodel.sync_.node
   :members:
+  :show-inheritance:
+
+.. automodule:: neomodel.sync_.database
+  :members:
+  :undoc-members:
+  :show-inheritance:
+
+.. automodule:: neomodel.sync_.connection
+  :members:
+  :show-inheritance:
+
+.. automodule:: neomodel.sync_.query
+  :members:
+  :show-inheritance:
+
+.. automodule:: neomodel.sync_.schema
+  :members:
+  :show-inheritance:
 
 .. _semistructurednode_doc:
 

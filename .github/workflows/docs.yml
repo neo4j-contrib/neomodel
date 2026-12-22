@@ -1,0 +1,57 @@
+# Builds the Sphinx documentation (doc/source) and publishes it on GitHub Pages:
+# https://neo4j-contrib.github.io/neomodel/
+#
+# Pull requests only build the docs; publishing happens from master.
+# Requires Settings > Pages > Source to be set to "GitHub Actions".
+
+name: Documentation
+
+on:
+  push:
+    branches: [ "master" ]
+  pull_request:
+    branches: [ "master", "rc/**" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v7
+    - name: Set up Python
+      uses: actions/setup-python@v7
+      with:
+        python-version: "3.13"
+        cache: 'pip'
+        cache-dependency-path: doc/requirements.txt
+    - name: Install dependencies
+      run: pip install -r doc/requirements.txt
+    - name: Build HTML
+      # -W fails the build on any warning; --keep-going reports them all first
+      run: sphinx-build -W --keep-going -b html doc/source doc/build/html
+    - name: Upload site
+      if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+      uses: actions/upload-pages-artifact@v5
+      with:
+        path: doc/build/html
+
+  deploy:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+    - name: Deploy to GitHub Pages
+      id: deployment
+      uses: actions/deploy-pages@v5

@@ -20,7 +20,7 @@ Where,
     - ``analyzer``: The analyzer to use. The default is ``standard-no-stop-words``.
     - ``eventually_consistent``: Whether the index should be eventually consistent. The default is ``False``.
 
-The index must then be built, this occurs when the function :func:`~neomodel.sync_.core.install_all_labels` is run. 
+The index must then be built, this occurs when the function :meth:`~neomodel.sync_.database.Database.install_all_labels` is run. 
 
 Please refer to the `Neo4j documentation <https://neo4j.com/docs/cypher-manual/current/indexes/semantic-indexes/full-text-indexes/#configuration-settings>`_ for more information on fulltext indexes.
 
@@ -102,7 +102,7 @@ Where,
     - ``dimensions``: The dimension of the vector. The default is 1536.
     - ``similarity_function``: The similarity algorithm to use. The default is ``cosine``.
 
-The index must then be built, this occurs when the function :func:`~neomodel.sync_.core.install_all_labels` is run.
+The index must then be built, this occurs when the function :meth:`~neomodel.sync_.database.Database.install_all_labels` is run.
 
 The vector indexes will then have the name "vector_index_{node.__label__}_{propertyname_with_vector_index}".
 

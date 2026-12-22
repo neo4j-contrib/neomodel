@@ -7,6 +7,8 @@ Version 7.1.0 unreleased
 * Add an html file type to neomodel_generate_diagram, which draws your models as one interactive page that works offline, and a json file type with the same content for other tools. An optional TOML file can merge classes into one object, sort objects into groups and mark hubs; --init-config writes a first version. Also available from Python in neomodel.contrib.diagram. The page includes the elkjs layout engine, which is under the Eclipse Public License 2.0. On Python 3.10, reading the TOML file needs: pip install neomodel[diagram].
 * Fix neomodel_generate_diagram failing when Shapely is not installed.
 * Fix neomodel_generate_diagram failing when the models include a subclass of SemiStructuredNode.
+* Methods that open the connection on first use, such as begin() and cypher_query() on the connection manager and query runner, now keep their name and docstring, so they show up in the API documentation and in editors.
+* The documentation has moved from Read the Docs to GitHub Pages: https://neo4j-contrib.github.io/neomodel/
 
 Version 7.0.0 2026-08
 * BREAKING: RelationshipManager.match() (and the underlying Traversal.match()) now returns a NodeSet as it has always been documented, instead of a Traversal. This means the result now exposes the full NodeSet API (get/first/filter/order_by/...), fixing #277. Code relying on the old Traversal return value may need updating. Thanks to @AntonLydike for the original fix (#642).

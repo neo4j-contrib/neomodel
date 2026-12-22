@@ -365,6 +365,17 @@ def test_ensure_connection_decorator_with_driver():
     assert result == "success"
 
 
+def test_ensure_connection_decorator_keeps_metadata():
+    """The decorated method keeps its name and docstring for docs and editors."""
+
+    @ensure_connection
+    def documented_method(self):
+        """Some documentation."""
+
+    assert documented_method.__name__ == "documented_method"
+    assert documented_method.__doc__ == "Some documentation."
+
+
 # ---------------------------------------------------------------------------
 # Server-version dependent helpers on AsyncConnectionManager
 #

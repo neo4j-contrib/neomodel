@@ -146,11 +146,15 @@ class NeomodelPoint:
 
     Note:
     At the time of writing, Neo4j supports 2 main variants of Point:
-        1. A generic point defined over a Cartesian plane
-            * The minimum data to define a point is x, y [,z] when crs is either "cartesian" or "cartesian-3d"
-        2. A generic point defined over the WGS84 ellipsoid
-            * The minimum data to define a point is longitude, latitude [,Height] and the crs is then assumed
-              to be "wgs-84".
+
+    1. A generic point defined over a Cartesian plane
+
+       * The minimum data to define a point is x, y [,z] when crs is either "cartesian" or "cartesian-3d"
+
+    2. A generic point defined over the WGS84 ellipsoid
+
+       * The minimum data to define a point is longitude, latitude [,Height] and the crs is then assumed
+         to be "wgs-84".
     """
 
     # def __init__(self, *args, crs=None, x=None, y=None, z=None, latitude=None, longitude=None, height=None, **kwargs):

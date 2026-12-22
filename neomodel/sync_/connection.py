@@ -9,6 +9,7 @@ and ``Database`` exposes it as a facade.
 """
 
 from contextvars import ContextVar
+from functools import wraps
 from typing import TYPE_CHECKING, Any, Callable
 from urllib.parse import urlsplit
 
@@ -55,6 +56,7 @@ def ensure_connection(func: Callable) -> Callable:
         callable: The decorated function.
     """
 
+    @wraps(func)
     def wrapper(self: Any, *args: Any, **kwargs: Any) -> Callable:
         # Sort out where to find url
         _db = getattr(self, "db", self)
