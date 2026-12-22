@@ -266,7 +266,7 @@ class QueryRunner:
         :param handle_unique: Whether or not to raise UniqueProperty exception on Cypher's ConstraintValidation errors
         :type: bool
         :param retry_on_session_expire: Whether or not to attempt the same query again if the transaction has expired.
-        If you use neomodel with your own driver, you must catch SessionExpired exceptions yourself and retry with a new driver instance.
+            If you use neomodel with your own driver, you must catch SessionExpired exceptions yourself and retry with a new driver instance.
         :type: bool
         :param resolve_objects: Whether to attempt to resolve the returned nodes to data model objects automatically
         :type: bool

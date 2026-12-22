@@ -121,8 +121,7 @@ This is a ``neomodel`` design convention that must be followed very strictly or 
 instantiating a model with data retrieved from the database.
 
 For example, suppose a scenario where it should be possible for an ``Item`` entity to also be instantiated via
-a ``Product`` entity. One way to achieve this, would be to have ``Item``'s constructor accept a ``product`` parameter:
- ::
+a ``Product`` entity. One way to achieve this, would be to have ``Item``'s constructor accept a ``product`` parameter::
 
     class Item(StructuredNode):
         name = StringProperty(unique_index=True)
@@ -200,14 +199,15 @@ This automatic class resolution however, requires a bit of caution:
    class once its ``class`` statement has executed. If a query returns a node whose class was
    never imported (or whose exact label set matches no defined class), then
    ``neomodel.exceptions.NodeClassNotDefined`` is raised.
-        * Given the above class hierarchy, suppose that each of the classes ``BasePerson``, ``TechnicalPerson``,
-          ``PilotPerson`` were defined in separate files / modules and a script only included::
 
-              from base_models import BasePerson
-              from pilot_models import PilotPerson
+   * Given the above class hierarchy, suppose that each of the classes ``BasePerson``, ``TechnicalPerson``,
+     ``PilotPerson`` were defined in separate files / modules and a script only included::
 
-          Then ``TechnicalPerson`` would never have been imported, so a ``Node`` with labels
-          ``BasePerson, TechnicalPerson`` coming back from a query could not be resolved.
+         from base_models import BasePerson
+         from pilot_models import PilotPerson
+
+     Then ``TechnicalPerson`` would never have been imported, so a ``Node`` with labels
+     ``BasePerson, TechnicalPerson`` coming back from a query could not be resolved.
 
 2. The mapping of a label set to a class **must** be unique. Two *distinct* classes declaring
    the same labels is a genuine clash. Unlike previous versions, this is no longer reported when
@@ -232,7 +232,8 @@ Database specific labels
 **Only for Neo4j Enterprise Edition, with multiple databases**
 
 In some cases, it is necessary to have a class with a label that is not unique across the database.
-This can be achieved by setting the `__target_databases__` property to a list of strings ::
+This can be achieved by setting the `__target_databases__` property to a list of strings::
+
     class PatientOne(AsyncStructuredNode):
         __label__ = "Patient"
         __target_databases__ = ["db_one"]
@@ -246,14 +247,16 @@ This can be achieved by setting the `__target_databases__` property to a list of
 In this example, both `PatientOne` and `PatientTwo` have the label "Patient", but these will be mapped in a database-specific *node-class registry*.
 
 Now, if you fetch a node with label Patient from your database with auto resolution enabled, neomodel will try to resolve it to the correct class
-based on the database it was fetched from ::
+based on the database it was fetched from::
+
     db.set_connection("bolt://neo4j:password@localhost:7687/db_one")
     patients = db.cypher_query("MATCH (n:Patient) RETURN n", resolve_objects=True) --> instance of PatientOne
 
 Avoid declaring a **global** class with the same label as your database-specific ones.
 The global registry is consulted before the database-specific one, so a global
 ``GeneralPatient`` would shadow ``PatientOne``/``PatientTwo`` and always be chosen when
-resolving a ``Patient`` node, regardless of the database it came from ::
+resolving a ``Patient`` node, regardless of the database it came from::
+
     class GeneralPatient(AsyncStructuredNode):
         __label__ = "Patient"
         name = StringProperty()
@@ -283,8 +286,9 @@ database within its own process.
 * Any additional threads spun up from this process will re-use the node-class registry.
 * Multiple calls to transaction handling functions will re-use a transaction if one is already going on **within the
   same thread**.
-    * Separate threads can start different transactions but all of these transactions will be executed within the
-      same session.
+
+  * Separate threads can start different transactions but all of these transactions will be executed within the
+    same session.
 
 A script can still use neomodel across more than one processes as long as it gets re-initialised within each process
 to the desired state. That is, once a new process starts, the ``neomodel.db`` object will be re-initialised and the new

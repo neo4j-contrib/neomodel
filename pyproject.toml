@@ -31,7 +31,7 @@ requires-python = ">=3.10"
 dynamic = ["version"]
 
 [project.urls]
-documentation = "https://neomodel.readthedocs.io/en/latest/"
+documentation = "https://neo4j-contrib.github.io/neomodel/"
 repository = "http://github.com/neo4j-contrib/neomodel"
 changelog = "https://github.com/neo4j-contrib/neomodel/releases"
 

@@ -4,10 +4,28 @@ Async API Documentation
   
 Core
 ====
-.. automodule:: neomodel.async_.core
+.. automodule:: neomodel.async_.node
   :members:
+  :show-inheritance:
 
-.. _semistructurednode_doc:
+.. automodule:: neomodel.async_.database
+  :members:
+  :undoc-members:
+  :show-inheritance:
+
+.. automodule:: neomodel.async_.connection
+  :members:
+  :show-inheritance:
+
+.. automodule:: neomodel.async_.query
+  :members:
+  :show-inheritance:
+
+.. automodule:: neomodel.async_.schema
+  :members:
+  :show-inheritance:
+
+.. _async_semistructurednode_doc:
 
 ``AsyncSemiStructuredNode``
 ---------------------------
