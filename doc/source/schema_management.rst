@@ -59,7 +59,10 @@ The following constraints are supported:
 - ``unique_index=True``: This will create a uniqueness constraint on the property. Available for both nodes and relationships (Neo4j version 5.7 or higher).
 
 .. note::
-    The uniqueness constraint of Neo4j is not supported as such, but using ``required=True`` on a property serves the same purpose.
+    Other Neo4j constraint types, such as property existence constraints, are not created by ``neomodel``.
+    Using ``required=True`` on a property makes ``neomodel`` raise a ``RequiredProperty`` exception when you try to
+    save a node or relationship without a value for it. This check is done by ``neomodel`` itself, not by the database,
+    and it does not make the property unique: use ``unique_index=True`` for that.
 
 
 Extracting the schema from a database
