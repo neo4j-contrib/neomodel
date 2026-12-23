@@ -10,6 +10,7 @@ from neomodel._async_compat.util import Util
 from neomodel.exceptions import MultipleNodesReturned
 from neomodel.match_q import Q, QBase
 from neomodel.sync_ import relationship_manager
+from neomodel.sync_.connection import _connect_if_needed
 from neomodel.sync_.database import db
 from neomodel.sync_.node import StructuredNode
 from neomodel.sync_.relationship import StructuredRel
@@ -1360,6 +1361,7 @@ class QueryBuilder:
             else:
                 # Create a session for streaming
                 # Note: We need to keep the session open during iteration
+                _connect_if_needed(db)
                 with db.driver.session(  # type: ignore
                     database=db._database_name,
                     impersonated_user=db.impersonated_user,

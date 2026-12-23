@@ -8,6 +8,7 @@ from typing_extensions import Self
 
 from neomodel._async_compat.util import AsyncUtil
 from neomodel.async_ import relationship_manager
+from neomodel.async_.connection import _connect_if_needed
 from neomodel.async_.database import adb
 from neomodel.async_.node import AsyncStructuredNode
 from neomodel.async_.relationship import AsyncStructuredRel
@@ -1366,6 +1367,7 @@ class AsyncQueryBuilder:
             else:
                 # Create a session for streaming
                 # Note: We need to keep the session open during iteration
+                await _connect_if_needed(adb)
                 async with adb.driver.session(  # type: ignore
                     database=adb._database_name,
                     impersonated_user=adb.impersonated_user,

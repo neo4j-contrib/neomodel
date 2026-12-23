@@ -100,6 +100,16 @@ def test_no_connection_configured_raises():
 
 
 @mark_sync_test
+def test_node_set_query_connects_lazily():
+    Pastry(name="Pain aux raisins").save()
+    db.close_connection()
+
+    # A node set query must connect on its own, like cypher_query() does
+    pastries = Pastry.nodes.filter(name="Pain aux raisins").all()
+    assert [pastry.name for pastry in pastries] == ["Pain aux raisins"]
+
+
+@mark_sync_test
 def test_connect_to_non_default_database():
     if not db.edition_is_enterprise():
         pytest.skip("Skipping test for community edition - no multi database in CE")
