@@ -218,7 +218,12 @@ class RelationshipManager:
         :type: dict
         :return:
         """
-        self.disconnect_all()
+        self._check_node(node)
+        # Call the base implementation on purpose: cardinality classes such as
+        # One and OneOrMore override disconnect_all() to raise, because it would
+        # leave the node without a relationship. replace() always ends with a new
+        # relationship in place of the old ones, so it is allowed for them.
+        RelationshipManager.disconnect_all(self)
         self.connect(node, properties)
 
     @check_source
