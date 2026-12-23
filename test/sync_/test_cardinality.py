@@ -241,6 +241,53 @@ def test_cardinality_one():
 
 
 @mark_sync_test
+def test_replace_with_cardinality_one():
+    m = Monkey(name="replace-one").save()
+    first = ToothBrush(name="first").save()
+    second = ToothBrush(name="second").save()
+
+    # Nothing connected yet: replace() just connects
+    m.toothbrush.replace(first)
+    assert m.toothbrush.single() == first
+
+    # replace() swaps the existing relationship, even though connect(),
+    # disconnect() and disconnect_all() are refused for cardinality One
+    m.toothbrush.replace(second)
+    assert m.toothbrush.single() == second
+    assert len(m.toothbrush.all()) == 1
+
+    # Only the relationship is removed, the previous node still exists
+    assert ToothBrush.nodes.get(name="first") == first
+
+
+@mark_sync_test
+def test_replace_with_cardinality_one_or_more():
+    m = Monkey(name="replace-one-or-more").save()
+    car1 = Car(version=1).save()
+    car2 = Car(version=2).save()
+    car3 = Car(version=3).save()
+    m.car.connect(car1)
+    m.car.connect(car2)
+
+    m.car.replace(car3)
+
+    assert m.car.all() == [car3]
+
+
+@mark_sync_test
+def test_replace_with_invalid_node_keeps_existing_relationship():
+    m = Monkey(name="replace-invalid").save()
+    brush = ToothBrush(name="keeper").save()
+    m.toothbrush.connect(brush)
+
+    car = Car(version=1).save()
+    with pytest.raises(ValueError, match="Expected node of class ToothBrush"):
+        m.toothbrush.replace(car)
+
+    assert m.toothbrush.single() == brush
+
+
+@mark_sync_test
 def test_relationship_from_one_cardinality_enforced():
     """
     Test that RelationshipFrom with cardinality=One prevents multiple connections.

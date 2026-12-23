@@ -245,6 +245,53 @@ async def test_cardinality_one():
 
 
 @mark_async_test
+async def test_replace_with_cardinality_one():
+    m = await Monkey(name="replace-one").save()
+    first = await ToothBrush(name="first").save()
+    second = await ToothBrush(name="second").save()
+
+    # Nothing connected yet: replace() just connects
+    await m.toothbrush.replace(first)
+    assert await m.toothbrush.single() == first
+
+    # replace() swaps the existing relationship, even though connect(),
+    # disconnect() and disconnect_all() are refused for cardinality One
+    await m.toothbrush.replace(second)
+    assert await m.toothbrush.single() == second
+    assert len(await m.toothbrush.all()) == 1
+
+    # Only the relationship is removed, the previous node still exists
+    assert await ToothBrush.nodes.get(name="first") == first
+
+
+@mark_async_test
+async def test_replace_with_cardinality_one_or_more():
+    m = await Monkey(name="replace-one-or-more").save()
+    car1 = await Car(version=1).save()
+    car2 = await Car(version=2).save()
+    car3 = await Car(version=3).save()
+    await m.car.connect(car1)
+    await m.car.connect(car2)
+
+    await m.car.replace(car3)
+
+    assert await m.car.all() == [car3]
+
+
+@mark_async_test
+async def test_replace_with_invalid_node_keeps_existing_relationship():
+    m = await Monkey(name="replace-invalid").save()
+    brush = await ToothBrush(name="keeper").save()
+    await m.toothbrush.connect(brush)
+
+    car = await Car(version=1).save()
+    with pytest.raises(ValueError, match="Expected node of class ToothBrush"):
+        await m.toothbrush.replace(car)
+
+    assert await m.toothbrush.single() == brush
+
+
+@mark_async_test
 async def test_relationship_from_one_cardinality_enforced():
     """
     Test that RelationshipFrom with cardinality=One prevents multiple connections.
