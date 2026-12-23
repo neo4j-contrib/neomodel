@@ -102,6 +102,16 @@ async def test_no_connection_configured_raises():
 
 
 @mark_async_test
+async def test_node_set_query_connects_lazily():
+    await Pastry(name="Pain aux raisins").save()
+    await adb.close_connection()
+
+    # A node set query must connect on its own, like cypher_query() does
+    pastries = await Pastry.nodes.filter(name="Pain aux raisins").all()
+    assert [pastry.name for pastry in pastries] == ["Pain aux raisins"]
+
+
+@mark_async_test
 async def test_connect_to_non_default_database():
     if not await adb.edition_is_enterprise():
         pytest.skip("Skipping test for community edition - no multi database in CE")

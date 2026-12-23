@@ -61,18 +61,23 @@ def ensure_connection(func: Callable) -> Callable:
         # Sort out where to find url
         _db = getattr(self, "db", self)
 
-        if not _db.driver:
-            # The driver is process-wide (shared across threads and async
-            # contexts). Guard the lazy build with a lock and re-check inside it
-            # so concurrent first callers establish a single driver/pool instead
-            # of each racing to create their own.
-            with _db._connection_lock:
-                if not _db.driver:
-                    _connect_from_config(_db)
+        _connect_if_needed(_db)
 
         return func(self, *args, **kwargs)
 
     return wrapper
+
+
+def _connect_if_needed(_db: Any) -> None:
+    """Establish the connection on first use."""
+    if not _db.driver:
+        # The driver is process-wide (shared across threads and async
+        # contexts). Guard the lazy build with a lock and re-check inside it
+        # so concurrent first callers establish a single driver/pool instead
+        # of each racing to create their own.
+        with _db._connection_lock:
+            if not _db.driver:
+                _connect_from_config(_db)
 
 
 def _connect_from_config(_db: Any) -> None:
