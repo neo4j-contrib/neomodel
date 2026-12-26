@@ -79,6 +79,7 @@ version = {attr = "neomodel._version.__version__"}
 
 [tool.setuptools.packages.find]
 where = ["./"]
+include = ["neomodel*"]
 
 [tool.pytest.ini_options]
 addopts = "--resetdb"
